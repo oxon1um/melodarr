@@ -924,13 +924,23 @@ const isReleaseAllowedByRules = (
     return false;
   }
 
-  const secondaryTypes = normalizedSecondaryTypes(album.secondaryTypes);
-  if (secondaryTypes.some((secondaryType) => !rules.allowedSecondaryTypes.has(secondaryType))) {
-    return false;
+  // If secondaryTypes is undefined (not provided by API), don't filter by secondary types.
+  // If explicitly empty [], reject all (fail closed).
+  if (album.secondaryTypes !== undefined) {
+    const secondaryTypes = normalizedSecondaryTypes(album.secondaryTypes);
+    if (secondaryTypes.some((secondaryType) => !rules.allowedSecondaryTypes.has(secondaryType))) {
+      return false;
+    }
   }
 
-  const releaseStatuses = normalizedReleaseStatuses(album.releaseStatuses);
-  return releaseStatuses.some((releaseStatus) => rules.allowedReleaseStatuses.has(releaseStatus));
+  // If releaseStatuses is undefined (not provided by API), don't filter by release status.
+  // If explicitly empty [], reject all (fail closed).
+  if (album.releaseStatuses !== undefined) {
+    const releaseStatuses = normalizedReleaseStatuses(album.releaseStatuses);
+    return releaseStatuses.some((releaseStatus) => rules.allowedReleaseStatuses.has(releaseStatus));
+  }
+
+  return true;
 };
 
 export class LidarrClient {

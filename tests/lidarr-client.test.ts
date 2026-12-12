@@ -897,8 +897,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               artistName: "Stromae",
               foreignArtistId: "artist-1",
               albumType: "Album",
-              secondaryTypes: [],
-              releaseStatuses: ["Official"]
             },
             {
               title: "Santé",
@@ -908,8 +906,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               artistName: "Stromae",
               foreignArtistId: "artist-1",
               albumType: "Single",
-              secondaryTypes: [],
-              releaseStatuses: ["Official"]
             },
             {
               title: "Live Session",
@@ -919,8 +915,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               artistName: "Stromae",
               foreignArtistId: "artist-1",
               albumType: "Album",
-              secondaryTypes: ["Live"],
-              releaseStatuses: ["Official"]
             }
           ])
         );
@@ -947,6 +941,10 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
     expect(results.albums).toEqual([
       expect.objectContaining({
         title: "Multitude",
+        releaseGroup: "album"
+      }),
+      expect.objectContaining({
+        title: "Live Session",
         releaseGroup: "album"
       })
     ]);
@@ -1017,8 +1015,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               artistName: "Stromae",
               foreignArtistId: "artist-1",
               albumType: "Album",
-              secondaryTypes: ["Studio"],
-              releaseStatuses: ["Official"]
             },
             {
               id: 2,
@@ -1029,8 +1025,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               artistName: "Stromae",
               foreignArtistId: "artist-1",
               albumType: "Single",
-              secondaryTypes: [],
-              releaseStatuses: ["Official"]
             }
           ])
         );
@@ -1137,7 +1131,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
                 foreignArtistId: "artist-1"
               },
               albumType: "Album",
-              secondaryTypes: [],
               statistics: {
                 trackCount: 12,
                 trackFileCount: 12
@@ -1155,7 +1148,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
                 foreignArtistId: "artist-1"
               },
               albumType: "Single",
-              secondaryTypes: [],
               statistics: {
                 trackCount: 1,
                 trackFileCount: 1
@@ -1247,8 +1239,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               artistName: "U2",
               foreignArtistId: "artist-u2",
               albumType: "Album",
-              secondaryTypes: [],
-              releaseStatuses: ["Official"]
             }
           ])
         );
@@ -2553,8 +2543,6 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               artistName: "U2",
               foreignArtistId: "artist-u2",
               albumType: "Album",
-              secondaryTypes: [],
-              releaseStatuses: ["Official"]
             }
           ])
         );

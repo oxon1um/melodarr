@@ -13,6 +13,10 @@ vi.mock("@/lib/auth/session", () => ({
   SESSION_COOKIE: "melodarr_session"
 }));
 
+vi.mock("@/lib/http/mutation-guard", () => ({
+  validateMutationRequest: vi.fn(async () => null)
+}));
+
 describe("auth API routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
