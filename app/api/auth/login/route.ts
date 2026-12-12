@@ -97,9 +97,12 @@ export async function POST(req: NextRequest) {
       }
 
       const config = await getRuntimeConfig();
-      if (!config.jellyfinUrl) {
-        return jsonError("Jellyfin login is not available yet. Configure Jellyfin in Settings.", 503);
-      }
+      if (config.jellyfinUrl && !config.jellyfinUrl.startsWith("https://")) {
+          return jsonError("Jellyfin URL must use HTTPS", 400);
+        }
+        if (!config.jellyfinUrl) {
+          return jsonError("Jellyfin login is not available yet. Configure Jellyfin in Settings.", 503);
+        }
 
       const authResult = await authenticateWithJellyfin(
         config.jellyfinUrl,

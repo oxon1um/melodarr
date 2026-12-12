@@ -1,0 +1,359 @@
+{
+  "scanId": "scan_86991168fda094807bf5fbb2",
+  "attemptId": "att_c17f966148e0af12624ae99e_resubmit2",
+  "workerRole": "investigator",
+  "packetId": "pkt_38c25a20c028b0b7ba290fdb",
+  "snapshotDigest": "sha256:3bc2f3bd211a31f16a19f2fb841a9f6a31a876bea1d9ecc02c73abecbe6be6c1",
+  "methodologyVersion": "hermes-security/method-1",
+  "candidates": [
+    {
+      "ruleId": "i01",
+      "identity": {
+        "anchor": "lib/http/protocol.ts isHttpsRequest trusts forwarded headers unconditionally",
+        "instance": "lib/http/protocol.ts"
+      },
+      "title": "isHttpsRequest honors X-Forwarded-Proto / Forwarded regardless of TRUSTED_PROXY, so plain-HTTP clients can spoof HTTPS and bypass the Jellyfin login HTTPS gate",
+      "summary": "isHttpsRequest() checks Forwarded and X-Forwarded-Proto headers before consulting the configured trust boundary. A client speaking plain HTTP can send X-Forwarded-Proto: https and the function returns true. The login route relies on it to require HTTPS for Jellyfin sign-in (app/api/auth/login/route.ts:95), so the gate can be bypassed without a trusted proxy in front.",
+      "rootCause": "isHttpsRequest() validates forwarded-proto headers unconditionally (lines 23-31) and only falls back to getEffectiveAppUrl() (line 34) when neither header is present; it never checks env.trustedProxy, unlike validateMutationRequest which ignores forwarded headers unless TRUSTED_PROXY=true.",
+      "attackPath": {
+        "source": "attacker-controlled client request over plain HTTP with X-Forwarded-Proto: https header",
+        "sink": "isHttpsRequest() -> login route Jellyfin HTTPS gate (app/api/auth/login/route.ts:95-97) -> authenticateWithJellyfin() transmits credentials",
+        "steps": [
+          "Attacker initiates Jellyfin login over plain HTTP to the melodarr instance",
+          "Request includes X-Forwarded-Proto: https (spoofed, no trusted proxy stripping it)",
+          "isHttpsRequest() returns true on the forwarded header alone",
+          "Login route skips the \"Jellyfin sign-in requires HTTPS\" 400 and calls authenticateWithJellyfin()",
+          "Username/password are sent to the configured Jellyfin URL without transport assurance"
+        ],
+        "controls": [
+          "validateMutationRequest() correctly ignores forwarded headers unless env.trustedProxy (lib/http/mutation-guard.ts:39-45)",
+          "isHttpsRequest() falls back to getEffectiveAppUrl() scheme when no forwarded header is present (lib/http/protocol.ts:33-37)"
+        ],
+        "assumptions": [
+          "The instance is reachable over plain HTTP (no TLS termination before the app)",
+          "An attacker can send arbitrary X-Forwarded-Proto headers directly to the app"
+        ]
+      },
+      "severity": {
+        "level": "medium",
+        "rationale": "Spoofing HTTPS lets an attacker reach the Jellyfin credential submission path over plain transport; credentials travel to the configured Jellyfin server. Requires direct client-to-app plain-HTTP reachability and no trusted proxy. No direct data exposure beyond the login attempt itself.",
+        "reachability": "Exposed via POST /api/auth/login with provider=jellyfin; gate enforced only by isHttpsRequest().",
+        "impact": "Jellyfin credentials submitted without verified transport security; potential credential interception if network is hostile.",
+        "likelihood": "Low unless the instance is exposed without TLS termination / trusted proxy.",
+        "prerequisites": [
+          "Client can reach the app over plain HTTP",
+          "No trusted reverse proxy strips/rewrites X-Forwarded-Proto before the app"
+        ]
+      },
+      "confidence": {
+        "level": "high",
+        "rationale": "Verified isHttpsRequest() checks Forwarded/X-Forwarded-Proto unconditionally (lib/http/protocol.ts:22-37) and the login route gates Jellyfin login on it (app/api/auth/login/route.ts:95-97); validateMutationRequest() is the contrasting control that gates on TRUSTED_PROXY (lib/http/mutation-guard.ts:39-45)."
+      },
+      "evidenceState": "candidate",
+      "taxonomy": {
+        "category": "Authentication / transport security spoofing",
+        "cwe": [
+          "CWE-319",
+          "CWE-346",
+          "CWE-292"
+        ],
+        "owasp": [
+          "A02:2025",
+          "A05:2025",
+          "A07:2025"
+        ],
+        "asvs": [
+          "V2.1.3",
+          "V4.1.3"
+        ]
+      },
+      "locations": [
+        {
+          "path": "lib/http/protocol.ts",
+          "startLine": 22,
+          "endLine": 37,
+          "role": "sink"
+        },
+        {
+          "path": "app/api/auth/login/route.ts",
+          "startLine": 94,
+          "endLine": 97,
+          "role": "entry"
+        },
+        {
+          "path": "lib/http/mutation-guard.ts",
+          "startLine": 39,
+          "endLine": 45,
+          "role": "control"
+        }
+      ],
+      "codeEvidence": [
+        {
+          "id": "ev-ishttps-unconditional",
+          "label": "isHttpsRequest trusts forwarded headers before any trust check",
+          "path": "lib/http/protocol.ts",
+          "startLine": 22,
+          "endLine": 38,
+          "keyLine": 23,
+          "code": "export const isHttpsRequest = async (headers: HeaderReader): Promise<boolean> => {\n  const forwardedProto = parseForwardedProto(headers.get(\"forwarded\"));\n  if (forwardedProto) {\n    return forwardedProto === \"https\";\n  }\n\n  const xForwardedProto = parseSimpleProto(headers.get(\"x-forwarded-proto\"));\n  if (xForwardedProto) {\n    return xForwardedProto === \"https\";\n  }\n\n  try {\n    return new URL(await getEffectiveAppUrl()).protocol === \"https:\";\n  } catch {\n    return false;\n  }",
+          "sha256": "305d2ca2f9378cf32807862aa0df97c3b9cd5001e0af81ccf1ca3c1fe8631908",
+          "explanation": "Forwarded/X-Forwarded-Proto are honored before any trusted-proxy check; the APP_URL fallback is last, so a spoofed forwarded header decides the HTTPS outcome."
+        }
+      ],
+      "counterEvidence": [
+        "If the app is always behind a trusted reverse proxy that terminates TLS and strips X-Forwarded-Proto, the spoof vector is blocked by deployment configuration (not source-enforced).",
+        "validateMutationRequest() correctly scopes forwarded-header trust to env.trustedProxy, showing the intended pattern is known in the codebase."
+      ],
+      "proofGaps": [
+        "Whether the deployed instance terminates TLS at a reverse proxy and sets TRUSTED_PROXY is deployment evidence outside static scope."
+      ],
+      "validation": {
+        "status": "NOT_RUN",
+        "level": "static",
+        "receiptIds": [],
+        "summary": "Static source review only; no execution or network probe."
+      },
+      "remediation": {
+        "summary": "Gate isHttpsRequest() forwarded-header checks on env.trustedProxy; fall back to the direct connection scheme / APP_URL when not behind a trusted proxy, matching validateMutationRequest().",
+        "regressionTests": [
+          "X-Forwarded-Proto: https over plain HTTP returns false when TRUSTED_PROXY is false",
+          "X-Forwarded-Proto: https returns true when TRUSTED_PROXY is true and behind the proxy"
+        ]
+      },
+      "capabilities": {
+        "preconditions": [
+          {},
+          {}
+        ],
+        "effects": [
+          {},
+          {}
+        ]
+      },
+      "secret": null,
+      "diffAttribution": null,
+      "provenance": {
+        "methodologyVersion": "hermes-security/method-1",
+        "workerAttemptIds": [
+          "att_c17f966148e0af12624ae99e"
+        ],
+        "sourceCandidateIds": [],
+        "supersedes": null
+      },
+      "source": "worker"
+    }
+  ],
+  "coverage": [
+    {
+      "unit": "file:lib/app-state.ts",
+      "state": "reviewed",
+      "note": "Read in full; isAppInitialized() is an initialization gate (user count > 0), no security-sensitive sink."
+    },
+    {
+      "unit": "file:lib/env.ts",
+      "state": "reviewed",
+      "note": "Read in full; env var parsing with TRUSTED_PROXY default false (line 30), requestAutoApprove default true (line 29)."
+    },
+    {
+      "unit": "file:lib/http.ts",
+      "state": "reviewed",
+      "note": "Read in full; jsonOk/jsonError response helpers, no security logic."
+    },
+    {
+      "unit": "file:lib/image-selection.ts",
+      "state": "reviewed",
+      "note": "Read in full; pure image-picking helper, no security-sensitive operation."
+    },
+    {
+      "unit": "file:lib/images.ts",
+      "state": "reviewed",
+      "note": "Read in full; signed image URLs via getRuntimeSecret() (consumer cited in accepted candidate c06); HMAC-SHA256, expiry, private/loopback blocklist enforced in app/api/image/route.ts (out of packet)."
+    },
+    {
+      "unit": "file:lib/use-progressive-count.ts",
+      "state": "reviewed",
+      "note": "Read in full; client-side React progressive-render hook, no security-sensitive operation."
+    },
+    {
+      "unit": "file:lib/auth/login-rate-limit.ts",
+      "state": "reviewed",
+      "note": "Read in full; finding i02 (no per-IP limit by default)."
+    },
+    {
+      "unit": "file:lib/auth/password.ts",
+      "state": "reviewed",
+      "note": "Read in full; scrypt hashing with timingSafeEqual, min length 8, no defect found."
+    },
+    {
+      "unit": "file:lib/auth/request.ts",
+      "state": "reviewed",
+      "note": "Read in full; finding i02 (clientIp returns direct without TRUSTED_PROXY)."
+    },
+    {
+      "unit": "file:lib/auth/server.ts",
+      "state": "reviewed",
+      "note": "Read in full; getCurrentUser/requireCurrentUser/requireCurrentAdmin session auth, no defect found."
+    },
+    {
+      "unit": "file:lib/auth/session.ts",
+      "state": "reviewed",
+      "note": "Read in full; Secure cookie flag derived from getEffectiveAppUrl() scheme (consumer cited in accepted candidate c05); session TTL 14 days, httpOnly/sameSite lax."
+    },
+    {
+      "unit": "file:lib/cache/json-cache.ts",
+      "state": "reviewed",
+      "note": "Read in full; memory+Redis JSON cache with stale-while-revalidate, no security-sensitive sink."
+    },
+    {
+      "unit": "file:lib/crypto/secrets.ts",
+      "state": "reviewed",
+      "note": "Read in full; AES-256-GCM key derived from getRuntimeSecret() (consumer cited in accepted candidate c06); timingSafeEqual for decrypt auth tag."
+    },
+    {
+      "unit": "file:lib/db/prisma.ts",
+      "state": "reviewed",
+      "note": "Read in full; Prisma client singleton, parameterized queries only."
+    },
+    {
+      "unit": "file:lib/db/redis.ts",
+      "state": "reviewed",
+      "note": "Read in full; lazy ioredis client from env.redisUrl."
+    },
+    {
+      "unit": "file:lib/discover/home.ts",
+      "state": "reviewed",
+      "note": "Read in full; orchestrates Lidarr calls and syncSubmittedAlbumRequestsIfStale; uncapped fan-out is covered by accepted candidate c02 (other packet)."
+    },
+    {
+      "unit": "file:lib/discover/release-browser.ts",
+      "state": "reviewed",
+      "note": "Read in full; release sorting/filtering only, no security-sensitive operation."
+    },
+    {
+      "unit": "file:lib/http/mutation-guard.ts",
+      "state": "reviewed",
+      "note": "Read in full; validateMutationRequest correctly gates forwarded headers on TRUSTED_PROXY (cited as control in finding i01)."
+    },
+    {
+      "unit": "file:lib/http/pinned-request.ts",
+      "state": "reviewed",
+      "note": "Read in full; pinned upstream fetch with abort/timeout support, no defect found."
+    },
+    {
+      "unit": "file:lib/http/protocol.ts",
+      "state": "reviewed",
+      "note": "Read in full; finding i01 (isHttpsRequest trusts forwarded headers unconditionally)."
+    },
+    {
+      "unit": "file:lib/http/upstream-errors.ts",
+      "state": "reviewed",
+      "note": "Read in full; toSafeApiError sanitizes upstream errors for clients."
+    },
+    {
+      "unit": "file:lib/jellyfin/client.ts",
+      "state": "reviewed",
+      "note": "Read in full; finding i03 (authenticateWithJellyfin no timeout); healthCheck() has 5s timeout (contrast control)."
+    },
+    {
+      "unit": "lane:A01:2025",
+      "state": "not_applicable",
+      "note": "No broken access-control surface in this packet's files; authorization decisions live in routes/components outside the packet."
+    },
+    {
+      "unit": "lane:A02:2025",
+      "state": "reviewed",
+      "note": "Reviewed authentication/crypto: session cookie Secure flag, password hashing, JWT-free session token, runtime secret usage; findings i01/i02."
+    },
+    {
+      "unit": "lane:A03:2025",
+      "state": "not_applicable",
+      "note": "No injection surface in this packet's files; all DB access is parameterized Prisma."
+    },
+    {
+      "unit": "lane:A04:2025",
+      "state": "reviewed",
+      "note": "Reviewed DoS/rate limiting: login/setup per-IP collapse (finding i02), Jellyfin auth timeout (finding i03)."
+    },
+    {
+      "unit": "lane:A05:2025",
+      "state": "reviewed",
+      "note": "Reviewed security misconfiguration: isHttpsRequest forwarded-header trust (finding i01), TRUSTED_PROXY default false, env defaults."
+    },
+    {
+      "unit": "lane:A06:2025",
+      "state": "not_applicable",
+      "note": "No vulnerable-component surface in this packet's files."
+    },
+    {
+      "unit": "lane:A07:2025",
+      "state": "reviewed",
+      "note": "Reviewed identification/auth failures: Jellyfin authenticate no timeout (finding i03), login gate, password verification."
+    },
+    {
+      "unit": "lane:A08:2025",
+      "state": "not_applicable",
+      "note": "No software/data-integrity surface in this packet's files."
+    },
+    {
+      "unit": "lane:A09:2025",
+      "state": "not_applicable",
+      "note": "No deserialization/untrusted-data-deserialization surface in this packet's files."
+    },
+    {
+      "unit": "lane:A10:2025",
+      "state": "not_applicable",
+      "note": "No SSRF surface in this packet's files; image-proxy SSRF controls are in app/api/image/route.ts (other packet)."
+    }
+  ],
+  "negativeResults": [
+    {
+      "hypothesis": "use-progressive-count.ts exposes a client-side information or DoS vector",
+      "control": "It is a pure client-side React hook (IntersectionObserver) that only increments a visible image count; no server input, no network call, no security boundary crossed.",
+      "locations": [
+        {
+          "path": "lib/use-progressive-count.ts",
+          "startLine": 1,
+          "endLine": 73,
+          "role": "control"
+        }
+      ]
+    },
+    {
+      "hypothesis": "image-selection.ts can be influenced to return an attacker-chosen image URL",
+      "control": "Pure deterministic selection over a caller-supplied ImageAsset array; it never fetches, signs, or interprets URLs (fetching/signing happens in lib/images.ts and app/api/image/route.ts, other packets).",
+      "locations": [
+        {
+          "path": "lib/image-selection.ts",
+          "startLine": 1,
+          "endLine": 30,
+          "role": "control"
+        }
+      ]
+    },
+    {
+      "hypothesis": "isAppInitialized() (lib/app-state.ts) can be bypassed to reach /setup without initialization",
+      "control": "It simply returns prisma.user.count() > 0 and is used as a gate; callers redirect to /setup when false (lib/auth/server.ts:36-37). No bypass path in this file.",
+      "locations": [
+        {
+          "path": "lib/app-state.ts",
+          "startLine": 1,
+          "endLine": 6,
+          "role": "control"
+        }
+      ]
+    },
+    {
+      "hypothesis": "password hashing (lib/auth/password.ts) is weak or comparable without timing safety",
+      "control": "Uses scrypt with 16-byte random salt, 64-byte derived key, and timingSafeEqual comparison; minimum length 8 enforced by schema in routes.",
+      "locations": [
+        {
+          "path": "lib/auth/password.ts",
+          "startLine": 1,
+          "endLine": 28,
+          "role": "control"
+        }
+      ]
+    }
+  ],
+  "notes": "diagnostic i01 endLine=38"
+}

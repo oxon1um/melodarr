@@ -39,8 +39,13 @@ assert_test_database_url() {
   case "$host" in
     localhost|127.0.0.1|::1|[::1]) return 0 ;;
   esac
+  # Explicit allowlist: only these known loopback hosts are allowed by default
   case "$host" in
-    *test*|*verify*) return 0 ;;
+    127.0.0.1|localhost|::1|0.0.0.0) return 0 ;;
+  esac
+  # Require VERIFY_ALLOW_EXTERNAL_DB=1 for any external database host
+  case "$host" in
+    *) [ "${VERIFY_ALLOW_EXTERNAL_DB:-}" = "1" ] && return 0 ;;
   esac
 
   printf '%s\n' "Refusing to verify against non-test database host '$host'." >&2

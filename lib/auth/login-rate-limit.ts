@@ -30,7 +30,7 @@ export const enforceLoginRateLimit = async (
     enforceRateLimit(`login:user:${normalizedUsername}`, { max: 20, windowSec: 300 }),
     enforceRateLimit("login:global", { max: 300, windowSec: 60 }),
     ip === "direct"
-      ? Promise.resolve(null)
+      ? enforceRateLimit(`login:ip:direct`, { max: 10, windowSec: 60 })
       : enforceRateLimit(`login:ip:${ip}`, { max: 10, windowSec: 60 })
   ]);
 

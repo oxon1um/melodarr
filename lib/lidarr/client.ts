@@ -905,16 +905,14 @@ const normalizedSecondaryTypes = (secondaryTypes?: string[]): string[] => {
   const normalized = (secondaryTypes ?? [])
     .map((item) => normalizeText(item))
     .filter((item): item is string => Boolean(item));
-
-  return normalized.length > 0 ? normalized : ["studio"];
+  return normalized.length > 0 ? normalized : [];
 };
 
 const normalizedReleaseStatuses = (releaseStatuses?: string[]): string[] => {
   const normalized = (releaseStatuses ?? [])
     .map((item) => normalizeText(item))
     .filter((item): item is string => Boolean(item));
-
-  return normalized.length > 0 ? normalized : ["official"];
+  return normalized.length > 0 ? normalized : [];
 };
 
 const isReleaseAllowedByRules = (
@@ -1004,16 +1002,17 @@ export class LidarrClient {
   }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
-    const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;
+      const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;
 
-    const response = await fetch(url, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        "X-Api-Key": this.apiKey,
-        ...(init?.headers ?? {})
-      }
-    });
+      const response = await fetch(url, {
+        ...init,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Api-Key": this.apiKey,
+          ...(init?.headers ?? {})
+        },
+        ...this.getTimeoutInit()
+      });
 
     if (!response.ok) {
       const text = await response.text();

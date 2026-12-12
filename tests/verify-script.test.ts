@@ -30,10 +30,11 @@ describe("verify script database gate", () => {
   });
 
   it("asserts the opted-in database target is a test host", async () => {
-    const script = await readVerifyScript();
+      const script = await readVerifyScript();
 
-    expect(script).toContain('assert_test_database_url "$DATABASE_URL"');
-    expect(script).toContain("*test*|*verify*");
-    expect(script).toContain("Refusing to verify against non-test database host");
-  });
+      expect(script).toContain('assert_test_database_url "$DATABASE_URL"');
+      expect(script).toContain('127.0.0.1|localhost|::1|0.0.0.0');
+      expect(script).toContain('VERIFY_ALLOW_EXTERNAL_DB=1');
+      expect(script).toContain('Refusing to verify against non-test database host');
+    });
 });

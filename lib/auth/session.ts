@@ -3,19 +3,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { Role, User } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isProduction } from "@/lib/env";
-import { getEffectiveAppUrl } from "@/lib/runtime/app-config";
 
 export const SESSION_COOKIE = "melodarr_session";
 const SESSION_TTL_DAYS = 14;
 
 const shouldUseSecureCookies = async (): Promise<boolean> => {
   if (!isProduction) return false;
-
-  try {
-    return new URL(await getEffectiveAppUrl()).protocol === "https:";
-  } catch {
-    return true;
-  }
+  // Always use Secure cookies in production; the browser will only send
+  // the cookie over HTTPS connections regardless of the app URL.
+  return true;
 };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
