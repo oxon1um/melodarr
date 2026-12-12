@@ -31,7 +31,10 @@ describe("enforceLoginRateLimit", () => {
       retryAfterSec: 0
     });
 
-    expect(mockedEnforceRateLimit).not.toHaveBeenCalledWith("login:ip:203.0.113.10", expect.anything());
+    expect(mockedEnforceRateLimit).toHaveBeenCalledWith("login:ip:203.0.113.10", {
+      max: 10,
+      windowSec: 60
+    });
     expect(mockedEnforceRateLimit).toHaveBeenCalledWith("login:user:admin", {
       max: 20,
       windowSec: 300

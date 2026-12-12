@@ -265,14 +265,10 @@ const pickStringArray = (source: Record<string, unknown> | null, ...keys: string
       continue;
     }
 
-    const normalized = value
+    return value
       .filter((item): item is string => typeof item === "string")
       .map((item) => item.trim())
       .filter((item) => item.length > 0);
-
-    if (normalized.length > 0) {
-      return normalized;
-    }
   }
 
   return undefined;

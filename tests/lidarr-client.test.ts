@@ -82,6 +82,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
       {
         id: 1,
         title: "Album",
+        secondaryTypes: ["studio"],
+        releaseStatuses: ["official"],
         foreignAlbumId: "album-1",
         images: [{ url: "/cover.jpg" }],
         artist: { artistName: "Artist", foreignArtistId: "artist-1" }
@@ -111,6 +113,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 4,
               title: "Racine carree",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               images: [{ url: "/cover.jpg" }],
               artist: {
@@ -128,6 +132,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 9,
               title: "Wrong Album",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-2",
               artistName: "Someone Else",
               foreignArtistId: "artist-2"
@@ -469,6 +475,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 4,
               title: "Racine carree",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               artistId: 10,
               artist: {
@@ -487,6 +495,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 40,
               title: "Racine carree",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               artistName: "Stromae",
               foreignArtistId: "artist-1"
@@ -494,6 +504,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 41,
               title: "Cheese",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-2",
               artistName: "Stromae",
               foreignArtistId: "artist-1",
@@ -570,6 +582,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "Cheese",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-2",
               artistName: "Stromae",
               foreignArtistId: "artist-1",
@@ -584,6 +598,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "Multitude",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-3",
               artistName: "Stromae",
               foreignArtistId: "artist-1"
@@ -631,6 +647,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "Chaleur Humaine",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-7",
               artistName: "Christine and the Queens",
               foreignArtistId: "artist-7",
@@ -693,6 +711,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "Cheese",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-2",
               artistName: "Stromae",
               foreignArtistId: "artist-1",
@@ -700,6 +720,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             },
             {
               title: "Multitude",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-3",
               artistName: "Stromae",
               foreignArtistId: "artist-1"
@@ -713,6 +735,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "Cheese",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-2",
               artistName: "Stromae",
               foreignArtistId: "artist-1"
@@ -773,6 +797,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "Multitude",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-3",
               artistName: "Stromae",
               foreignArtistId: "artist-1"
@@ -865,6 +891,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "Multitude",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               artistName: "Stromae",
               foreignArtistId: "artist-1",
@@ -874,6 +902,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             },
             {
               title: "Santé",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "single-1",
               artistName: "Stromae",
               foreignArtistId: "artist-1",
@@ -883,6 +913,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             },
             {
               title: "Live Session",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "live-1",
               artistName: "Stromae",
               foreignArtistId: "artist-1",
@@ -979,6 +1011,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 1,
               title: "Multitude",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               artistName: "Stromae",
               foreignArtistId: "artist-1",
@@ -989,6 +1023,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 2,
               title: "Santé",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "single-1",
               artistName: "Stromae",
               foreignArtistId: "artist-1",
@@ -1093,6 +1129,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               id: 11,
               artistId: 7,
               title: "Multitude",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               artist: {
                 artistName: "Stromae",
@@ -1109,6 +1147,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               id: 12,
               artistId: 7,
               title: "Santé",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "single-1",
               artist: {
                 artistName: "Stromae",
@@ -1201,6 +1241,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "Boy",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               artistName: "U2",
               foreignArtistId: "artist-u2",
@@ -1289,12 +1331,16 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "The Joshua Tree",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-u2-1",
               artistName: "U2",
               foreignArtistId: "artist-u2"
             },
             {
               title: "Covered by U2",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-other-1",
               artistName: "Various Artists",
               foreignArtistId: "artist-other"
@@ -1349,6 +1395,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 4,
               title: "Racine carree",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               artist: {
                 artistName: "Stromae",
@@ -1401,6 +1449,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               title: "Alors on danse",
               artistName: "Stromae",
               albumTitle: "Cheese",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-cheese",
               foreignArtistId: "artist-stromae",
               images: [{ url: "/cheese.jpg" }]
@@ -1444,6 +1494,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               title: "Racine carrée",
               artistName: "Stromae",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-racine",
               foreignArtistId: "artist-stromae",
               releaseDate: "2013-08-16",
@@ -1490,6 +1542,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               title: "Racine carrée",
               artistName: "Stromae",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-racine",
               foreignArtistId: "artist-stromae",
               releaseDate: "2013-08-16",
@@ -1498,6 +1552,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               title: "Racine",
               artistName: "Unrelated Artist",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-racine-only",
               foreignArtistId: "artist-other",
               images: [{ url: "/racine-only.jpg" }]
@@ -1505,6 +1561,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               title: "Carrée",
               artistName: "Another Artist",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-carree-only",
               foreignArtistId: "artist-another",
               images: [{ url: "/carree-only.jpg" }]
@@ -1512,6 +1570,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               title: "Racine carre",
               artistName: "Typo Friendly",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-racine-typo",
               foreignArtistId: "artist-typo",
               images: [{ url: "/racine-typo.jpg" }]
@@ -1598,6 +1658,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 4,
               title: "Racine carree",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-1",
               artist: {
                 artistName: "Stromae",
@@ -1657,6 +1719,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
               title: "Alors on danse",
               artistName: "Stromae",
               albumTitle: "Cheese",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-2",
               trackNumber: 1
             }
@@ -1998,6 +2062,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "War",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-array",
               artist: {
                 artistName: "U2",
@@ -2128,6 +2194,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
             {
               id: 44,
               title: "Balance",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-conflict",
               artist: {
                 artistName: "Van Halen",
@@ -2479,6 +2547,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "The Joshua Tree",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-joshua",
               artistName: "U2",
               foreignArtistId: "artist-u2",
@@ -2508,6 +2578,8 @@ let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: Request
           jsonResponse([
             {
               title: "The Joshua Tree",
+              secondaryTypes: ["studio"],
+              releaseStatuses: ["official"],
               foreignAlbumId: "album-joshua",
               artistName: "U2",
               foreignArtistId: "artist-u2",
