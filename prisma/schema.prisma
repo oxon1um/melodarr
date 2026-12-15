@@ -28,7 +28,7 @@ enum RequestType {
 
 enum RequestProvider {
   LIDARR
-  TRACKSEER
+  TRACKSEERR
 }
 
 model User {
@@ -42,20 +42,20 @@ model User {
   lastLoginAt       DateTime?
   sessions       Session[]
   requests       Request[]
-  trackseerMapping UserTrackseerMapping?
+  trackseerrMapping UserTrackseerrMapping?
 }
 
-model UserTrackseerMapping {
+model UserTrackseerrMapping {
   id                String   @id @default(cuid())
   userId            String   @unique
-  trackseerUserId   Int      @unique
-  trackseerUsername String?
+  trackseerrUserId   Int      @unique
+  trackseerrUsername String?
   linkedAt          DateTime @default(now())
   linkedBy          String?
   updatedAt         DateTime @updatedAt
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([trackseerUserId])
+  @@index([trackseerrUserId])
 }
 
 model Session {
@@ -83,10 +83,10 @@ model Request {
     lidarrAlbumId    Int?
     lidarrResponse   Json?
     provider         RequestProvider @default(LIDARR)
-    trackseerRequestId Int?
-    trackseerUserId  Int?
-    trackseerArtistId Int?
-    trackseerAlbumId  Int?
+    trackseerrRequestId Int?
+    trackseerrUserId  Int?
+    trackseerrArtistId Int?
+    trackseerrAlbumId  Int?
     failureReason    String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -112,7 +112,7 @@ model AppConfig {
   lidarrMonitorMode        String?  @default("all")
     requestAutoApprove       Boolean  @default(true)
     debugMode                Boolean  @default(false)
-    trackseerUrl             String?
+    trackseerrUrl             String?
     feedTokenEncrypted       String?
     libraryManager           String?  @default("lidarr")
   createdAt                DateTime @default(now())

@@ -3,15 +3,15 @@ import { prisma } from "@/lib/db/prisma";
 import { LidarrClient } from "@/lib/lidarr/client";
 import { getRuntimeConfig } from "@/lib/settings/store";
 import { toSafeApiError } from "@/lib/http/upstream-errors";
-import { TrackseerClient } from "@/lib/trackseer/client";
+import { TrackseerrClient } from "@/lib/trackseerr/client";
 import {
-  resolveTrackseerUser,
-  TrackseerUserMappingError
-} from "@/lib/trackseer/user-mapping";
+  resolveTrackseerrUser,
+  TrackseerrUserMappingError
+} from "@/lib/trackseerr/user-mapping";
 import {
-  submitTrackseerAlbumRequest,
-  submitTrackseerArtistRequest
-} from "@/lib/trackseer/requests";
+  submitTrackseerrAlbumRequest,
+  submitTrackseerrArtistRequest
+} from "@/lib/trackseerr/requests";
 
 export type CreateArtistRequestInput = {
   requestedById: string;
@@ -44,7 +44,7 @@ type SubmittedAlbumRequest = {
 
 const REQUEST_SYNC_COOLDOWN_MS = 15_000;
 
-const TRACKSEER_STATUS_MAP: Record<string, RequestStatus> = {
+const TRACKSEERR_STATUS_MAP: Record<string, RequestStatus> = {
   completed: RequestStatus.COMPLETED,
   complete: RequestStatus.COMPLETED,
   failed: RequestStatus.FAILED,
@@ -129,43 +129,43 @@ const failRequest = async (requestId: string, error: unknown, backend: string) =
     }
   });
 
-const submitTrackseerRequest = async (
+const submitTrackseerrRequest = async (
   input: CreateArtistRequestInput | CreateAlbumRequestInput,
   kind: "artist" | "album",
   requestId: string
 ) => {
   const config = await getRuntimeConfig();
-  const mapping = await prisma.userTrackseerMapping.findUnique({
+  const mapping = await prisma.userTrackseerrMapping.findUnique({
     where: { userId: input.requestedById }
   });
-  const resolution = resolveTrackseerUser({
+  const resolution = resolveTrackseerrUser({
     mapping,
-    defaultTrackseerUserId: null,
+    defaultTrackseerrUserId: null,
     melodarrUserId: input.requestedById
   });
 
   if (!resolution.ok) {
-    throw new TrackseerUserMappingError(resolution.message, 422, "unmapped");
+    throw new TrackseerrUserMappingError(resolution.message, 422, "unmapped");
   }
-  if (!config.trackseerUrl || !config.feedToken) {
+  if (!config.trackseerrUrl || !config.feedToken) {
     throw new Error("Trackseerr is not configured.");
   }
 
-  const client = new TrackseerClient(config.trackseerUrl, config.feedToken);
+  const client = new TrackseerrClient(config.trackseerrUrl, config.feedToken);
   const submission =
     kind === "artist"
-      ? await submitTrackseerArtistRequest({
+      ? await submitTrackseerrArtistRequest({
           artistName: input.artistName,
           foreignArtistId: input.foreignArtistId,
-          userId: resolution.trackseerUserId,
+          userId: resolution.trackseerrUserId,
           client
         })
-      : await submitTrackseerAlbumRequest({
+      : await submitTrackseerrAlbumRequest({
           artistName: input.artistName,
           albumTitle: (input as CreateAlbumRequestInput).albumTitle,
           foreignArtistId: input.foreignArtistId,
           foreignAlbumId: (input as CreateAlbumRequestInput).foreignAlbumId,
-          userId: resolution.trackseerUserId,
+          userId: resolution.trackseerrUserId,
           client
         });
 
@@ -173,11 +173,11 @@ const submitTrackseerRequest = async (
     where: { id: requestId },
     data: {
       status: RequestStatus.SUBMITTED,
-      provider: RequestProvider.TRACKSEER,
-      trackseerRequestId: submission.trackseerRequestId,
-      trackseerUserId: resolution.trackseerUserId,
-      trackseerArtistId: submission.trackseerArtistId ?? null,
-            trackseerAlbumId: "trackseerAlbumId" in submission ? (submission.trackseerAlbumId ?? null) : null,
+      provider: RequestProvider.TRACKSEERR,
+      trackseerrRequestId: submission.trackseerrRequestId,
+      trackseerrUserId: resolution.trackseerrUserId,
+      trackseerrArtistId: submission.trackseerrArtistId ?? null,
+            trackseerrAlbumId: "trackseerrAlbumId" in submission ? (submission.trackseerrAlbumId ?? null) : null,
       failureReason: null
     }
   });
@@ -375,10 +375,10 @@ export const syncSubmittedAlbumRequestsIfStale = async () => {
   return submittedAlbumRequestSyncPromise;
 };
 
-export const syncTrackseerRequests = async () => {
+export const syncTrackseerrRequests = async () => {
   const tracked = await prisma.request.findMany({
     where: {
-      provider: RequestProvider.TRACKSEER,
+      provider: RequestProvider.TRACKSEERR,
       status: {
         in: [
           RequestStatus.PENDING,
@@ -390,33 +390,33 @@ export const syncTrackseerRequests = async () => {
     select: {
       id: true,
       status: true,
-      trackseerRequestId: true
+      trackseerrRequestId: true
     }
   });
 
   const trackedWithRemoteId = tracked.filter(
-    (request): request is typeof request & { trackseerRequestId: number } =>
-      request.trackseerRequestId !== null
+    (request): request is typeof request & { trackseerrRequestId: number } =>
+      request.trackseerrRequestId !== null
   );
   if (trackedWithRemoteId.length === 0) {
     return [];
   }
 
   const config = await getRuntimeConfig();
-  if (!config.trackseerUrl || !config.feedToken) {
+  if (!config.trackseerrUrl || !config.feedToken) {
     return [];
   }
 
-  const client = new TrackseerClient(config.trackseerUrl, config.feedToken);
+  const client = new TrackseerrClient(config.trackseerrUrl, config.feedToken);
   const remoteRequests = await client.getRequests();
   const remoteById = new Map(remoteRequests.map((request) => [request.id, request]));
 
   const updatedIds: string[] = [];
   for (const request of trackedWithRemoteId) {
-    const remote = remoteById.get(request.trackseerRequestId);
+    const remote = remoteById.get(request.trackseerrRequestId);
     if (!remote) continue;
 
-    const mapped = TRACKSEER_STATUS_MAP[(remote.status ?? "").toLowerCase()];
+    const mapped = TRACKSEERR_STATUS_MAP[(remote.status ?? "").toLowerCase()];
     if (!mapped || mapped === request.status) continue;
 
     const updated = await prisma.request.updateMany({
@@ -434,40 +434,40 @@ export const syncTrackseerRequests = async () => {
   return updatedIds;
 };
 
-let lastTrackseerRequestSyncAt = 0;
-let trackseerRequestSyncPromise: Promise<string[]> | null = null;
+let lastTrackseerrRequestSyncAt = 0;
+let trackseerrRequestSyncPromise: Promise<string[]> | null = null;
 
-export const syncTrackseerRequestsIfStale = async () => {
+export const syncTrackseerrRequestsIfStale = async () => {
   const now = Date.now();
-  if (trackseerRequestSyncPromise) {
-    return trackseerRequestSyncPromise;
+  if (trackseerrRequestSyncPromise) {
+    return trackseerrRequestSyncPromise;
   }
 
-  if (now - lastTrackseerRequestSyncAt < REQUEST_SYNC_COOLDOWN_MS) {
+  if (now - lastTrackseerrRequestSyncAt < REQUEST_SYNC_COOLDOWN_MS) {
     return [];
   }
 
-  trackseerRequestSyncPromise = syncTrackseerRequests()
+  trackseerrRequestSyncPromise = syncTrackseerrRequests()
     .then((result) => result)
     .finally(() => {
-      lastTrackseerRequestSyncAt = Date.now();
-      trackseerRequestSyncPromise = null;
+      lastTrackseerrRequestSyncAt = Date.now();
+      trackseerrRequestSyncPromise = null;
     });
 
-  return trackseerRequestSyncPromise;
+  return trackseerrRequestSyncPromise;
 };
 
-export const cancelTrackseerRequest = async (requestId: string) => {
+export const cancelTrackseerrRequest = async (requestId: string) => {
   const request = await prisma.request.findUnique({ where: { id: requestId } });
   if (!request) {
     throw new Error("Request not found");
   }
 
-  if (request.provider !== RequestProvider.TRACKSEER) {
+  if (request.provider !== RequestProvider.TRACKSEERR) {
     throw new Error("Only Trackseerr requests can be cancelled in Trackseerr");
   }
 
-  if (request.trackseerRequestId === null) {
+  if (request.trackseerrRequestId === null) {
     throw new Error("This request is not linked to a Trackseerr request");
   }
 
@@ -476,12 +476,12 @@ export const cancelTrackseerRequest = async (requestId: string) => {
   }
 
   const config = await getRuntimeConfig();
-  if (!config.trackseerUrl || !config.feedToken) {
+  if (!config.trackseerrUrl || !config.feedToken) {
     throw new Error("Trackseerr is not configured.");
   }
 
-  const client = new TrackseerClient(config.trackseerUrl, config.feedToken);
-  const result = await client.cancelRequest(request.trackseerRequestId);
+  const client = new TrackseerrClient(config.trackseerrUrl, config.feedToken);
+  const result = await client.cancelRequest(request.trackseerrRequestId);
 
   if (!result.success) {
     return prisma.request.update({
@@ -705,8 +705,8 @@ export const createArtistRequest = async (input: CreateArtistRequestInput) => {
   const config = await getRuntimeConfig();
 
   if (!config.requestAutoApprove) {
-      const provider = config.libraryManager === "trackseer"
-        ? RequestProvider.TRACKSEER
+      const provider = config.libraryManager === "trackseerr"
+        ? RequestProvider.TRACKSEERR
         : RequestProvider.LIDARR;
       const pending = await createPendingArtistRequest(input, provider);
       return { request: pending, duplicate: false };
@@ -724,9 +724,9 @@ export const createArtistRequest = async (input: CreateArtistRequestInput) => {
   });
 
   try {
-      if (config.libraryManager === "trackseer") {
+      if (config.libraryManager === "trackseerr") {
         try {
-          const updated = await submitTrackseerRequest(input, "artist", created.id);
+          const updated = await submitTrackseerrRequest(input, "artist", created.id);
           return { request: updated, duplicate: false };
         } catch (error) {
           return { request: await failRequest(created.id, error, "Trackseerr"), duplicate: false };
@@ -775,8 +775,8 @@ export const createAlbumRequest = async (input: CreateAlbumRequestInput) => {
   const config = await getRuntimeConfig();
 
   if (!config.requestAutoApprove) {
-      const provider = config.libraryManager === "trackseer"
-        ? RequestProvider.TRACKSEER
+      const provider = config.libraryManager === "trackseerr"
+        ? RequestProvider.TRACKSEERR
         : RequestProvider.LIDARR;
       const pending = await createPendingAlbumRequest(input, provider);
       return { request: pending, duplicate: false };
@@ -795,9 +795,9 @@ export const createAlbumRequest = async (input: CreateAlbumRequestInput) => {
   });
 
   try {
-      if (config.libraryManager === "trackseer") {
+      if (config.libraryManager === "trackseerr") {
         try {
-          const updated = await submitTrackseerRequest(input, "album", created.id);
+          const updated = await submitTrackseerrRequest(input, "album", created.id);
           return { request: updated, duplicate: false };
         } catch (error) {
           return { request: await failRequest(created.id, error, "Trackseerr"), duplicate: false };
@@ -845,9 +845,9 @@ export const approvePendingRequest = async (requestId: string) => {
   }
 
   try {
-      if (request.provider === RequestProvider.TRACKSEER) {
+      if (request.provider === RequestProvider.TRACKSEERR) {
         try {
-          const updated = await submitTrackseerRequest(
+          const updated = await submitTrackseerrRequest(
             request.requestType === RequestType.ALBUM
               ? {
                   requestedById: request.requestedById,

@@ -1,52 +1,52 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  linkTrackseerUser,
-  resolveTrackseerUser,
-  unlinkTrackseerUser,
+  linkTrackseerrUser,
+  resolveTrackseerrUser,
+  unlinkTrackseerrUser,
   type MappingClient,
-  type TrackseerUserMapping
-} from "@/lib/trackseer/user-mapping";
+  type TrackseerrUserMapping
+} from "@/lib/trackseerr/user-mapping";
 
 const create = vi.fn();
 const deleteMapping = vi.fn();
 
 const client = {
-  userTrackseerMapping: {
+  userTrackseerrMapping: {
     create,
     delete: deleteMapping
   }
 } as unknown as MappingClient;
 
-const mapping: TrackseerUserMapping = {
+const mapping: TrackseerrUserMapping = {
   id: "map-1",
   userId: "user-1",
-  trackseerUserId: 42,
-  trackseerUsername: "doomcircus",
+  trackseerrUserId: 42,
+  trackseerrUsername: "doomcircus",
   linkedAt: new Date("2026-12-14T12:00:00.000Z"),
   linkedBy: "admin-1",
   updatedAt: new Date("2026-12-14T12:00:00.000Z")
 };
 
-describe("resolveTrackseerUser", () => {
+describe("resolveTrackseerrUser", () => {
   it("uses the per-user mapping when present", () => {
     expect(
-      resolveTrackseerUser({
+      resolveTrackseerrUser({
         mapping,
-        defaultTrackseerUserId: 7,
+        defaultTrackseerrUserId: 7,
         melodarrUserId: "user-1"
       })
     ).toEqual({
       ok: true,
-      trackseerUserId: 42,
-      trackseerUsername: "doomcircus",
+      trackseerrUserId: 42,
+      trackseerrUsername: "doomcircus",
       source: "mapping"
     });
   });
 
   it("rejects an unmapped user when no default is configured", () => {
-    const result = resolveTrackseerUser({
+    const result = resolveTrackseerrUser({
       mapping: null,
-      defaultTrackseerUserId: null,
+      defaultTrackseerrUserId: null,
       melodarrUserId: "user-2"
     });
 
@@ -59,21 +59,21 @@ describe("resolveTrackseerUser", () => {
 
   it("falls back to the configured default when the user is unmapped", () => {
     expect(
-      resolveTrackseerUser({
+      resolveTrackseerrUser({
         mapping: null,
-        defaultTrackseerUserId: 7,
+        defaultTrackseerrUserId: 7,
         melodarrUserId: "user-3"
       })
     ).toEqual({
       ok: true,
-      trackseerUserId: 7,
-      trackseerUsername: null,
+      trackseerrUserId: 7,
+      trackseerrUsername: null,
       source: "default"
     });
   });
 });
 
-describe("linkTrackseerUser", () => {
+describe("linkTrackseerrUser", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -82,10 +82,10 @@ describe("linkTrackseerUser", () => {
     create.mockResolvedValue(mapping);
 
     await expect(
-      linkTrackseerUser(client, {
+      linkTrackseerrUser(client, {
         userId: "user-1",
-        trackseerUserId: 42,
-        trackseerUsername: "doomcircus",
+        trackseerrUserId: 42,
+        trackseerrUsername: "doomcircus",
         linkedBy: "admin-1"
       })
     ).resolves.toEqual(mapping);
@@ -93,8 +93,8 @@ describe("linkTrackseerUser", () => {
     expect(create).toHaveBeenCalledWith({
       data: {
         userId: "user-1",
-        trackseerUserId: 42,
-        trackseerUsername: "doomcircus",
+        trackseerrUserId: 42,
+        trackseerrUsername: "doomcircus",
         linkedBy: "admin-1"
       }
     });
@@ -105,16 +105,16 @@ describe("linkTrackseerUser", () => {
     create.mockRejectedValue(error);
 
     await expect(
-      linkTrackseerUser(client, {
+      linkTrackseerrUser(client, {
         userId: "user-1",
-        trackseerUserId: 42,
+        trackseerrUserId: 42,
         linkedBy: "admin-1"
       })
     ).rejects.toMatchObject({ status: 409, code: "conflict" });
   });
 });
 
-describe("unlinkTrackseerUser", () => {
+describe("unlinkTrackseerrUser", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -122,7 +122,7 @@ describe("unlinkTrackseerUser", () => {
   it("deletes the mapping", async () => {
     deleteMapping.mockResolvedValue(mapping);
 
-    await expect(unlinkTrackseerUser(client, "user-1")).resolves.toBeUndefined();
+    await expect(unlinkTrackseerrUser(client, "user-1")).resolves.toBeUndefined();
     expect(deleteMapping).toHaveBeenCalledWith({ where: { userId: "user-1" } });
   });
 
@@ -130,7 +130,7 @@ describe("unlinkTrackseerUser", () => {
     const error = Object.assign(new Error("Record not found"), { code: "P2025" });
     deleteMapping.mockRejectedValue(error);
 
-    await expect(unlinkTrackseerUser(client, "user-1")).rejects.toMatchObject({
+    await expect(unlinkTrackseerrUser(client, "user-1")).rejects.toMatchObject({
       status: 404,
       code: "not_found"
     });

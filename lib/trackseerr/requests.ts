@@ -1,18 +1,18 @@
-import type { TrackseerClient } from "./client";
+import type { TrackseerrClient } from "./client";
 
-export type TrackseerArtistSubmission = {
-  trackseerRequestId: number;
-  trackseerArtistId: number;
+export type TrackseerrArtistSubmission = {
+  trackseerrRequestId: number;
+  trackseerrArtistId: number;
 };
 
-export type TrackseerAlbumSubmission = {
-  trackseerRequestId: number;
-  trackseerArtistId?: number;
-  trackseerAlbumId: number;
+export type TrackseerrAlbumSubmission = {
+  trackseerrRequestId: number;
+  trackseerrArtistId?: number;
+  trackseerrAlbumId: number;
 };
 
 const pickArtist = async (
-  client: TrackseerClient,
+  client: TrackseerrClient,
   input: { artistName: string; foreignArtistId?: string }
 ) => {
   if (input.foreignArtistId) {
@@ -29,7 +29,7 @@ const pickArtist = async (
 };
 
 const pickAlbum = async (
-  client: TrackseerClient,
+  client: TrackseerrClient,
   input: { artistName: string; albumTitle: string; foreignArtistId?: string; foreignAlbumId?: string }
 ) => {
   if (input.foreignAlbumId) {
@@ -45,12 +45,12 @@ const pickAlbum = async (
   return client.getAlbumByForeignId(candidate.foreignAlbumId);
 };
 
-export const submitTrackseerArtistRequest = async (input: {
+export const submitTrackseerrArtistRequest = async (input: {
   artistName: string;
   foreignArtistId?: string;
   userId: number;
-  client: TrackseerClient;
-}): Promise<TrackseerArtistSubmission> => {
+  client: TrackseerrClient;
+}): Promise<TrackseerrArtistSubmission> => {
   const artist = await pickArtist(input.client, input);
   if (!artist) {
     throw new Error(`Artist "${input.artistName}" was not found in Trackseerr.`);
@@ -61,17 +61,17 @@ export const submitTrackseerArtistRequest = async (input: {
     throw new Error(result.error ?? "Trackseerr rejected the artist request.");
   }
 
-  return { trackseerRequestId: result.requestId, trackseerArtistId: artist.id };
+  return { trackseerrRequestId: result.requestId, trackseerrArtistId: artist.id };
 };
 
-export const submitTrackseerAlbumRequest = async (input: {
+export const submitTrackseerrAlbumRequest = async (input: {
   artistName: string;
   albumTitle: string;
   foreignArtistId?: string;
   foreignAlbumId?: string;
   userId: number;
-  client: TrackseerClient;
-}): Promise<TrackseerAlbumSubmission> => {
+  client: TrackseerrClient;
+}): Promise<TrackseerrAlbumSubmission> => {
   const album = await pickAlbum(input.client, input);
   if (!album) {
     throw new Error(`Album "${input.albumTitle}" by ${input.artistName} was not found in Trackseerr.`);
@@ -83,8 +83,8 @@ export const submitTrackseerAlbumRequest = async (input: {
   }
 
   return {
-    trackseerRequestId: result.requestId,
-    trackseerArtistId: album.artistId ?? undefined,
-    trackseerAlbumId: album.id
+    trackseerrRequestId: result.requestId,
+    trackseerrArtistId: album.artistId ?? undefined,
+    trackseerrAlbumId: album.id
   };
 };

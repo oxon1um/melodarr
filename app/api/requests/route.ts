@@ -9,7 +9,7 @@ import {
   createAlbumRequest,
   createArtistRequest,
   syncSubmittedAlbumRequestsIfStale,
-  syncTrackseerRequestsIfStale
+  syncTrackseerrRequestsIfStale
 } from "@/lib/requests/service";
 import { shouldRunRequestListSync } from "@/lib/requests/sync-rate-limit";
 
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
           try {
             await Promise.all([
               syncSubmittedAlbumRequestsIfStale().catch(() => undefined),
-              syncTrackseerRequestsIfStale().catch(() => undefined)
+              syncTrackseerrRequestsIfStale().catch(() => undefined)
             ]);
           } catch {
             // Keep request listings available even when sync cannot run.

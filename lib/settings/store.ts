@@ -16,7 +16,7 @@ export type RuntimeConfig = {
   lidarrMonitorMode: string;
   requestAutoApprove: boolean;
   debugMode: boolean;
-  trackseerUrl: string | null;
+  trackseerrUrl: string | null;
     feedToken: string | null;
     libraryManager: string;
   };
@@ -33,7 +33,7 @@ const defaultRuntimeConfig: RuntimeConfig = {
   lidarrMonitorMode: env.lidarrMonitorMode ?? "all",
   requestAutoApprove: env.requestAutoApprove ?? true,
   debugMode: false,
-  trackseerUrl: env.trackseerUrl ?? null,
+  trackseerrUrl: env.trackseerrUrl ?? null,
     feedToken: env.feedToken ?? null,
     libraryManager: env.libraryManager ?? "lidarr"
   };
@@ -63,7 +63,7 @@ const fromAppConfig = async (config: AppConfig): Promise<RuntimeConfig> => {
     lidarrMonitorMode: config.lidarrMonitorMode ?? "all",
     requestAutoApprove: config.requestAutoApprove,
     debugMode: config.debugMode ?? false,
-    trackseerUrl: config.trackseerUrl,
+    trackseerrUrl: config.trackseerrUrl,
         feedToken,
         libraryManager: config.libraryManager ?? "lidarr"
       };
@@ -100,7 +100,7 @@ const loadRuntimeConfig = async (): Promise<RuntimeConfig> => {
     lidarrMonitorMode: env.lidarrMonitorMode ?? base.lidarrMonitorMode,
     requestAutoApprove: env.requestAutoApprove ?? base.requestAutoApprove,
     debugMode: base.debugMode,
-    trackseerUrl: env.trackseerUrl ?? base.trackseerUrl,
+    trackseerrUrl: env.trackseerrUrl ?? base.trackseerrUrl,
         feedToken: env.feedToken ?? base.feedToken,
         libraryManager: env.libraryManager ?? base.libraryManager
       };
@@ -143,7 +143,7 @@ export type UpdateConfigInput = {
   lidarrMonitorMode?: string | null;
   requestAutoApprove?: boolean;
   debugMode?: boolean;
-  trackseerUrl?: string | null;
+  trackseerrUrl?: string | null;
     feedToken?: string | null;
     libraryManager?: string | null;
   };
@@ -190,8 +190,8 @@ export const updateConfig = async (input: UpdateConfigInput): Promise<RuntimeCon
   if (Object.prototype.hasOwnProperty.call(input, "debugMode")) {
     updateData.debugMode = input.debugMode;
   }
-  if (Object.prototype.hasOwnProperty.call(input, "trackseerUrl")) {
-    updateData.trackseerUrl = input.trackseerUrl;
+  if (Object.prototype.hasOwnProperty.call(input, "trackseerrUrl")) {
+    updateData.trackseerrUrl = input.trackseerrUrl;
   }
   if (Object.prototype.hasOwnProperty.call(input, "feedToken")) {
       updateData.feedTokenEncrypted = input.feedToken

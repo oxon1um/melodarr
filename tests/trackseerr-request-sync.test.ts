@@ -9,12 +9,12 @@ const prismaRequest = {
 const getRuntimeConfig = vi.fn();
 const getRequests = vi.fn();
 
-const trackseerClient = {
+const trackseerrClient = {
   getRequests
 };
 
-const TrackseerClient = vi.fn(function TrackseerClientMock() {
-  return trackseerClient;
+const TrackseerrClient = vi.fn(function TrackseerrClientMock() {
+  return trackseerrClient;
 });
 
 vi.mock("@/lib/db/prisma", () => ({
@@ -27,14 +27,14 @@ vi.mock("@/lib/settings/store", () => ({
   getRuntimeConfig
 }));
 
-vi.mock("@/lib/trackseer/client", () => ({
-  TrackseerClient
+vi.mock("@/lib/trackseerr/client", () => ({
+  TrackseerrClient
 }));
 
-const tracked = (id: string, status: RequestStatus, trackseerRequestId: number | null) => ({
+const tracked = (id: string, status: RequestStatus, trackseerrRequestId: number | null) => ({
   id,
   status,
-  trackseerRequestId
+  trackseerrRequestId
 });
 
 const remote = (id: number, status: string) => ({
@@ -44,13 +44,13 @@ const remote = (id: number, status: string) => ({
   createdAt: "2026-12-14T12:00:00.000Z"
 });
 
-describe("syncTrackseerRequests", () => {
+describe("syncTrackseerrRequests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaRequest.findMany.mockResolvedValue([]);
     prismaRequest.updateMany.mockResolvedValue({ count: 1 });
     getRuntimeConfig.mockResolvedValue({
-      trackseerUrl: "http://trackseer.local",
+      trackseerrUrl: "http://trackseerr.local",
       feedToken: "test-token"
     });
     getRequests.mockResolvedValue([]);
@@ -68,13 +68,13 @@ describe("syncTrackseerRequests", () => {
       remote(103, "cancelled")
     ]);
 
-    const { syncTrackseerRequests } = await import("@/lib/requests/service");
-    const result = await syncTrackseerRequests();
+    const { syncTrackseerrRequests } = await import("@/lib/requests/service");
+    const result = await syncTrackseerrRequests();
 
     expect(prismaRequest.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          provider: "TRACKSEER",
+          provider: "TRACKSEERR",
           status: {
             in: [
               RequestStatus.PENDING,
@@ -86,7 +86,7 @@ describe("syncTrackseerRequests", () => {
         select: {
           id: true,
           status: true,
-          trackseerRequestId: true
+          trackseerrRequestId: true
         }
       })
     );
@@ -113,8 +113,8 @@ describe("syncTrackseerRequests", () => {
     ]);
     getRequests.mockResolvedValue([remote(201, "weird_status"), remote(202, "???")]);
 
-    const { syncTrackseerRequests } = await import("@/lib/requests/service");
-    const result = await syncTrackseerRequests();
+    const { syncTrackseerrRequests } = await import("@/lib/requests/service");
+    const result = await syncTrackseerrRequests();
 
     expect(result).toEqual([]);
     expect(prismaRequest.updateMany).not.toHaveBeenCalled();
@@ -126,8 +126,8 @@ describe("syncTrackseerRequests", () => {
       tracked("request-2", RequestStatus.APPROVED, null)
     ]);
 
-    const { syncTrackseerRequests } = await import("@/lib/requests/service");
-    const result = await syncTrackseerRequests();
+    const { syncTrackseerrRequests } = await import("@/lib/requests/service");
+    const result = await syncTrackseerrRequests();
 
     expect(result).toEqual([]);
     expect(getRuntimeConfig).not.toHaveBeenCalled();
@@ -137,14 +137,14 @@ describe("syncTrackseerRequests", () => {
   it("returns [] when Trackseerr is not configured", async () => {
     prismaRequest.findMany.mockResolvedValue([tracked("request-1", RequestStatus.SUBMITTED, 301)]);
 
-    const { syncTrackseerRequests } = await import("@/lib/requests/service");
+    const { syncTrackseerrRequests } = await import("@/lib/requests/service");
 
-    getRuntimeConfig.mockResolvedValue({ trackseerUrl: "", feedToken: "test-token" });
-    expect(await syncTrackseerRequests()).toEqual([]);
+    getRuntimeConfig.mockResolvedValue({ trackseerrUrl: "", feedToken: "test-token" });
+    expect(await syncTrackseerrRequests()).toEqual([]);
     expect(getRequests).not.toHaveBeenCalled();
 
-    getRuntimeConfig.mockResolvedValue({ trackseerUrl: "http://trackseer.local" });
-    expect(await syncTrackseerRequests()).toEqual([]);
+    getRuntimeConfig.mockResolvedValue({ trackseerrUrl: "http://trackseerr.local" });
+    expect(await syncTrackseerrRequests()).toEqual([]);
     expect(getRequests).not.toHaveBeenCalled();
   });
 
@@ -158,8 +158,8 @@ describe("syncTrackseerRequests", () => {
       count: where.id === "request-1" ? 1 : 0
     }));
 
-    const { syncTrackseerRequests } = await import("@/lib/requests/service");
-    const result = await syncTrackseerRequests();
+    const { syncTrackseerrRequests } = await import("@/lib/requests/service");
+    const result = await syncTrackseerrRequests();
 
     expect(prismaRequest.updateMany).toHaveBeenCalledTimes(2);
     expect(result).toEqual(["request-1"]);

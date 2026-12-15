@@ -13,7 +13,7 @@ vi.mock("@/lib/db/prisma", () => ({
     user: {
       findMany: findManyUsers
     },
-    userTrackseerMapping: {
+    userTrackseerrMapping: {
       create: createMapping,
       delete: deleteMapping
     }
@@ -32,8 +32,8 @@ const admin = { id: "admin-1", username: "root", role: Role.ADMIN };
 const mapping = {
   id: "mapping-1",
   userId: "user-1",
-  trackseerUserId: 42,
-  trackseerUsername: "doomcircus",
+  trackseerrUserId: 42,
+  trackseerrUsername: "doomcircus",
   linkedAt: new Date("2026-12-14T12:00:00.000Z"),
   linkedBy: "admin-1",
   updatedAt: new Date("2026-12-14T12:00:00.000Z")
@@ -44,13 +44,13 @@ const users = [
     id: "user-1",
     username: "doom",
     role: Role.USER,
-    trackseerMapping: mapping
+    trackseerrMapping: mapping
   },
   {
     id: "user-2",
     username: "other",
     role: Role.USER,
-    trackseerMapping: null
+    trackseerrMapping: null
   }
 ];
 
@@ -62,18 +62,18 @@ const mappingJson = {
 
 const usersJson = users.map((user) => ({
   ...user,
-  trackseerMapping: user.trackseerMapping
+  trackseerrMapping: user.trackseerrMapping
     ? {
-        ...user.trackseerMapping,
-        linkedAt: user.trackseerMapping.linkedAt.toISOString(),
-        updatedAt: user.trackseerMapping.updatedAt.toISOString()
+        ...user.trackseerrMapping,
+        linkedAt: user.trackseerrMapping.linkedAt.toISOString(),
+        updatedAt: user.trackseerrMapping.updatedAt.toISOString()
       }
     : null
 }));
 
-const mappingsUrl = "http://localhost:3000/api/admin/trackseer-user-mappings";
+const mappingsUrl = "http://localhost:3000/api/admin/trackseerr-user-mappings";
 
-describe("GET /api/admin/trackseer-user-mappings", () => {
+describe("GET /api/admin/trackseerr-user-mappings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireAdmin.mockResolvedValue(admin);
@@ -82,7 +82,7 @@ describe("GET /api/admin/trackseer-user-mappings", () => {
   });
 
   it("lists users with their Trackseerr mappings", async () => {
-    const { GET } = await import("../app/api/admin/trackseer-user-mappings/route");
+    const { GET } = await import("../app/api/admin/trackseerr-user-mappings/route");
     const response = await GET(new NextRequest(mappingsUrl));
     const payload = await response.json();
 
@@ -95,10 +95,10 @@ describe("GET /api/admin/trackseer-user-mappings", () => {
           id: true,
           username: true,
           role: true,
-          trackseerMapping: expect.objectContaining({
+          trackseerrMapping: expect.objectContaining({
             select: expect.objectContaining({
-              trackseerUserId: true,
-              trackseerUsername: true,
+              trackseerrUserId: true,
+              trackseerrUsername: true,
               linkedAt: true,
               linkedBy: true
             })
@@ -111,7 +111,7 @@ describe("GET /api/admin/trackseer-user-mappings", () => {
   it("rejects unauthenticated requests without querying users", async () => {
     requireAdmin.mockRejectedValue(Object.assign(new Error("Unauthorized"), { status: 401 }));
 
-    const { GET } = await import("../app/api/admin/trackseer-user-mappings/route");
+    const { GET } = await import("../app/api/admin/trackseerr-user-mappings/route");
     const response = await GET(new NextRequest(mappingsUrl));
     const payload = await response.json();
 
@@ -121,7 +121,7 @@ describe("GET /api/admin/trackseer-user-mappings", () => {
   });
 });
 
-describe("POST /api/admin/trackseer-user-mappings", () => {
+describe("POST /api/admin/trackseerr-user-mappings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireAdmin.mockResolvedValue(admin);
@@ -137,8 +137,8 @@ describe("POST /api/admin/trackseer-user-mappings", () => {
     });
 
   it("links a Melodarr user to a Trackseerr account", async () => {
-    const { POST } = await import("../app/api/admin/trackseer-user-mappings/route");
-    const response = await POST(linkRequest({ userId: "user-1", trackseerUserId: 42, trackseerUsername: "doomcircus" }));
+    const { POST } = await import("../app/api/admin/trackseerr-user-mappings/route");
+    const response = await POST(linkRequest({ userId: "user-1", trackseerrUserId: 42, trackseerrUsername: "doomcircus" }));
     const payload = await response.json();
 
     expect(response.status).toBe(200);
@@ -146,8 +146,8 @@ describe("POST /api/admin/trackseer-user-mappings", () => {
     expect(createMapping).toHaveBeenCalledWith({
       data: {
         userId: "user-1",
-        trackseerUserId: 42,
-        trackseerUsername: "doomcircus",
+        trackseerrUserId: 42,
+        trackseerrUsername: "doomcircus",
         linkedBy: "admin-1"
       }
     });
@@ -156,8 +156,8 @@ describe("POST /api/admin/trackseer-user-mappings", () => {
   it("returns 409 when the mapping already exists", async () => {
     createMapping.mockRejectedValue(Object.assign(new Error("Unique constraint failed"), { code: "P2002" }));
 
-    const { POST } = await import("../app/api/admin/trackseer-user-mappings/route");
-    const response = await POST(linkRequest({ userId: "user-1", trackseerUserId: 42 }));
+    const { POST } = await import("../app/api/admin/trackseerr-user-mappings/route");
+    const response = await POST(linkRequest({ userId: "user-1", trackseerrUserId: 42 }));
     const payload = await response.json();
 
     expect(response.status).toBe(409);
@@ -167,8 +167,8 @@ describe("POST /api/admin/trackseer-user-mappings", () => {
   it("rejects unauthenticated requests without creating a mapping", async () => {
     requireAdmin.mockRejectedValue(Object.assign(new Error("Unauthorized"), { status: 401 }));
 
-    const { POST } = await import("../app/api/admin/trackseer-user-mappings/route");
-    const response = await POST(linkRequest({ userId: "user-1", trackseerUserId: 42 }));
+    const { POST } = await import("../app/api/admin/trackseerr-user-mappings/route");
+    const response = await POST(linkRequest({ userId: "user-1", trackseerrUserId: 42 }));
     const payload = await response.json();
 
     expect(response.status).toBe(401);
@@ -177,7 +177,7 @@ describe("POST /api/admin/trackseer-user-mappings", () => {
   });
 });
 
-describe("DELETE /api/admin/trackseer-user-mappings", () => {
+describe("DELETE /api/admin/trackseerr-user-mappings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireAdmin.mockResolvedValue(admin);
@@ -193,7 +193,7 @@ describe("DELETE /api/admin/trackseer-user-mappings", () => {
     });
 
   it("unlinks a user's Trackseerr account", async () => {
-    const { DELETE } = await import("../app/api/admin/trackseer-user-mappings/route");
+    const { DELETE } = await import("../app/api/admin/trackseerr-user-mappings/route");
     const response = await DELETE(unlinkRequest({ userId: "user-1" }));
     const payload = await response.json();
 
@@ -205,7 +205,7 @@ describe("DELETE /api/admin/trackseer-user-mappings", () => {
   it("returns 404 when no mapping is linked", async () => {
     deleteMapping.mockRejectedValue(Object.assign(new Error("Record not found"), { code: "P2025" }));
 
-    const { DELETE } = await import("../app/api/admin/trackseer-user-mappings/route");
+    const { DELETE } = await import("../app/api/admin/trackseerr-user-mappings/route");
     const response = await DELETE(unlinkRequest({ userId: "user-2" }));
     const payload = await response.json();
 
@@ -216,7 +216,7 @@ describe("DELETE /api/admin/trackseer-user-mappings", () => {
   it("rejects unauthenticated requests without deleting a mapping", async () => {
     requireAdmin.mockRejectedValue(Object.assign(new Error("Unauthorized"), { status: 401 }));
 
-    const { DELETE } = await import("../app/api/admin/trackseer-user-mappings/route");
+    const { DELETE } = await import("../app/api/admin/trackseerr-user-mappings/route");
     const response = await DELETE(unlinkRequest({ userId: "user-1" }));
     const payload = await response.json();
 

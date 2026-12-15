@@ -28,7 +28,7 @@ export const env = {
   lidarrMonitorMode: process.env.LIDARR_MONITOR_MODE,
   requestAutoApprove: toBool(process.env.REQUEST_AUTO_APPROVE),
   trustedProxy: toBool(process.env.TRUSTED_PROXY) ?? false,
-  trackseerUrl: process.env.TRACKSEER_URL,
+  trackseerrUrl: process.env.TRACKSEERR_URL,
     feedToken: process.env.FEED_TOKEN,
     libraryManager: process.env.MELODARR_LIBRARY_MANAGER
   };

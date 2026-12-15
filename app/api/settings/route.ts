@@ -5,7 +5,7 @@ import { jsonError, jsonOk } from "@/lib/http";
 import { validateMutationRequest } from "@/lib/http/mutation-guard";
 import { JellyfinClient } from "@/lib/jellyfin/client";
 import { LidarrClient } from "@/lib/lidarr/client";
-import { TrackseerClient } from "@/lib/trackseer/client";
+import { TrackseerrClient } from "@/lib/trackseerr/client";
 import { prisma } from "@/lib/db/prisma";
 import { getRuntimeConfig, updateConfig } from "@/lib/settings/store";
 
@@ -32,7 +32,7 @@ const settingsSchema = z.object({
   lidarrMonitorMode: z.string().min(1).nullable().optional(),
   requestAutoApprove: z.boolean().optional(),
     debugMode: z.boolean().optional(),
-      libraryManager: z.enum(["lidarr", "trackseer"]).optional(),
+      libraryManager: z.enum(["lidarr", "trackseerr"]).optional(),
       testJellyfin: z.boolean().optional(),
       testLidarr: z.boolean().optional(),
       testLibraryManager: z.boolean().optional()
@@ -160,17 +160,17 @@ export async function PUT(req: NextRequest) {
     }
 
     if (payload.testLibraryManager) {
-      if (resolvedConfig.libraryManager === "trackseer") {
-        if (!resolvedConfig.trackseerUrl) {
+      if (resolvedConfig.libraryManager === "trackseerr") {
+        if (!resolvedConfig.trackseerrUrl) {
           return jsonError("Set Trackseerr server URL before testing connection", 400);
         }
         if (!resolvedConfig.feedToken) {
           return jsonError("Set Trackseerr API key before testing connection", 400);
         }
 
-        const trackseer = new TrackseerClient(resolvedConfig.trackseerUrl, resolvedConfig.feedToken);
+        const trackseerr = new TrackseerrClient(resolvedConfig.trackseerrUrl, resolvedConfig.feedToken);
         try {
-          await trackseer.healthCheck();
+          await trackseerr.healthCheck();
         } catch (error) {
           throw new ConnectionTestError(connectionTestMessage("Trackseerr", error));
         }

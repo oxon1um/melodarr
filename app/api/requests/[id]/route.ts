@@ -8,7 +8,7 @@ import { validateMutationRequest } from "@/lib/http/mutation-guard";
 import {
   ACTIVE_STATUSES,
   approvePendingRequest,
-  cancelTrackseerRequest,
+  cancelTrackseerrRequest,
   deleteRequestFromLidarr
 } from "@/lib/requests/service";
 
@@ -72,10 +72,10 @@ export async function DELETE(
           select: { provider: true, status: true }
         });
 
-        if (existing && existing.provider === RequestProvider.TRACKSEER) {
+        if (existing && existing.provider === RequestProvider.TRACKSEERR) {
           if (ACTIVE_STATUSES.includes(existing.status)) {
             try {
-              await cancelTrackseerRequest(id);
+              await cancelTrackseerrRequest(id);
             } catch (error) {
               return jsonError(
                 error instanceof Error ? error.message : "Failed to cancel the Trackseerr request",

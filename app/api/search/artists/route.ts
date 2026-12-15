@@ -5,8 +5,8 @@ import { toSafeApiError } from "@/lib/http/upstream-errors";
 import { normalizeText } from "@/lib/search/text";
 import { withOptimizedImageUrlsForMany } from "@/lib/images";
 import { LidarrClient } from "@/lib/lidarr/client";
-import { TrackseerClient } from "@/lib/trackseer/client";
-import type { TrackseerArtistSearchResult, TrackseerAlbumSearchResult, TrackseerSongSearchResult } from "@/lib/trackseer/client";
+import { TrackseerrClient } from "@/lib/trackseerr/client";
+import type { TrackseerrArtistSearchResult, TrackseerrAlbumSearchResult, TrackseerrSongSearchResult } from "@/lib/trackseerr/client";
 import { enforceSearchRateLimit } from "@/lib/search/rate-limit";
 import { getRuntimeConfig } from "@/lib/settings/store";
 
@@ -39,21 +39,21 @@ export async function GET(req: NextRequest) {
     }
 
     const config = await getRuntimeConfig();
-    const useTrackseer = config.trackseerUrl && config.feedToken;
-    const trackseer = useTrackseer
-      ? new TrackseerClient(config.trackseerUrl!, config.feedToken!)
+    const useTrackseerr = config.trackseerrUrl && config.feedToken;
+    const trackseerr = useTrackseerr
+      ? new TrackseerrClient(config.trackseerrUrl!, config.feedToken!)
       : null;
     const lidarr = new LidarrClient(config.lidarrUrl!, config.lidarrApiKey!);
 
-        let artists: TrackseerArtistSearchResult[];
-        let albums: TrackseerAlbumSearchResult[];
-        let singles: TrackseerSongSearchResult[];
+        let artists: TrackseerrArtistSearchResult[];
+        let albums: TrackseerrAlbumSearchResult[];
+        let singles: TrackseerrSongSearchResult[];
 
-        if (trackseer) {
+        if (trackseerr) {
           [artists, albums, singles] = await Promise.all([
-            trackseer.searchArtists(query),
-            trackseer.searchAlbums(query),
-            trackseer.searchTracks(query),
+            trackseerr.searchArtists(query),
+            trackseerr.searchAlbums(query),
+            trackseerr.searchTracks(query),
           ]);
         } else {
           const results = await lidarr.searchDiscover(query, config.lidarrMetadataProfileId);

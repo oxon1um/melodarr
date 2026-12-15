@@ -29,7 +29,7 @@ const baseNavItems: NavItem[] = [
 
 const adminNavItems: NavItem[] = [
   { href: "/admin/requests", label: "Manage Requests" },
-  { href: "/admin/trackseer-users", label: "Trackseerr Users" },
+  { href: "/admin/trackseerr-users", label: "Trackseerr Users" },
   { href: "/admin/settings", label: "Settings" }
 ];
 

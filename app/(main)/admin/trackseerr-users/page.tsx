@@ -1,7 +1,7 @@
 import { requireCurrentAdmin } from "@/lib/auth/server";
-import { TrackseerUserMappings } from "@/components/trackseer-user-mappings";
+import { TrackseerrUserMappings } from "@/components/trackseerr-user-mappings";
 
-export default async function AdminTrackseerUsersPage() {
+export default async function AdminTrackseerrUsersPage() {
   await requireCurrentAdmin();
 
   return (
@@ -11,7 +11,7 @@ export default async function AdminTrackseerUsersPage() {
         Link each Melodarr account to the Trackseerr user that should receive its requests.
         Requests are submitted as that user.
       </p>
-      <TrackseerUserMappings />
+      <TrackseerrUserMappings />
     </div>
   );
 }

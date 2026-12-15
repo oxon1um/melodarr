@@ -5,16 +5,16 @@ import { prisma } from "@/lib/db/prisma";
 import { jsonError, jsonOk } from "@/lib/http";
 import { validateMutationRequest } from "@/lib/http/mutation-guard";
 import {
-  linkTrackseerUser,
-  unlinkTrackseerUser,
-  TrackseerUserMappingError,
+  linkTrackseerrUser,
+  unlinkTrackseerrUser,
+  TrackseerrUserMappingError,
   type MappingClient
-} from "@/lib/trackseer/user-mapping";
+} from "@/lib/trackseerr/user-mapping";
 
 const linkSchema = z.object({
   userId: z.string().min(1),
-  trackseerUserId: z.number().int().positive(),
-  trackseerUsername: z.string().min(1).optional()
+  trackseerrUserId: z.number().int().positive(),
+  trackseerrUsername: z.string().min(1).optional()
 });
 
 const unlinkSchema = z.object({
@@ -24,7 +24,7 @@ const unlinkSchema = z.object({
 const client = prisma as unknown as MappingClient;
 
 const toErrorResponse = (error: unknown, fallback: string) => {
-  if (error instanceof TrackseerUserMappingError) {
+  if (error instanceof TrackseerrUserMappingError) {
     return jsonError(error.message, error.status);
   }
   if (error instanceof z.ZodError) {
@@ -43,11 +43,11 @@ export async function GET(req: NextRequest) {
         id: true,
         username: true,
         role: true,
-        trackseerMapping: {
+        trackseerrMapping: {
           select: {
             id: true,
-            trackseerUserId: true,
-            trackseerUsername: true,
+            trackseerrUserId: true,
+            trackseerrUsername: true,
             linkedAt: true,
             linkedBy: true
           }
@@ -74,10 +74,10 @@ export async function POST(req: NextRequest) {
     const admin = await requireAdmin(req);
     const payload = linkSchema.parse(await req.json());
 
-    const mapping = await linkTrackseerUser(client, {
+    const mapping = await linkTrackseerrUser(client, {
       userId: payload.userId,
-      trackseerUserId: payload.trackseerUserId,
-      trackseerUsername: payload.trackseerUsername ?? null,
+      trackseerrUserId: payload.trackseerrUserId,
+      trackseerrUsername: payload.trackseerrUsername ?? null,
       linkedBy: admin.id
     });
 
@@ -95,7 +95,7 @@ export async function DELETE(req: NextRequest) {
     await requireAdmin(req);
     const payload = unlinkSchema.parse(await req.json());
 
-    await unlinkTrackseerUser(client, payload.userId);
+    await unlinkTrackseerrUser(client, payload.userId);
     return jsonOk({ ok: true });
   } catch (error) {
     return toErrorResponse(error, "Failed to unlink Trackseerr account");

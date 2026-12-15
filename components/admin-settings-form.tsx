@@ -201,7 +201,7 @@ export function AdminSettingsForm() {
                 ? await sendUpdate({ testJellyfin: true })
                 : await sendUpdate({
                     testLidarr: true,
-                    testLibraryManager: state.libraryManager === "trackseer"
+                    testLibraryManager: state.libraryManager === "trackseerr"
                   });
     } finally {
       setTestingService(null);
@@ -211,7 +211,7 @@ export function AdminSettingsForm() {
       toast.success(
         service === "jellyfin"
         ? "Jellyfin connection succeeded."
-        : state.libraryManager === "trackseer"
+        : state.libraryManager === "trackseerr"
           ? "Trackseerr connection succeeded."
           : "Lidarr connection succeeded.",
         "Connection Test"
@@ -318,7 +318,7 @@ export function AdminSettingsForm() {
                         Exactly one system manages the library. The inactive side’s settings are preserved.
                       </p>
                       <div className="flex flex-wrap gap-2" role="group" aria-label="Library manager">
-                        {(["trackseer", "lidarr"] as const).map((option) => {
+                        {(["trackseerr", "lidarr"] as const).map((option) => {
                           const active = state.libraryManager === option;
                           return (
                             <button
@@ -332,7 +332,7 @@ export function AdminSettingsForm() {
                                   : "rounded-lg border border-[var(--edge)] px-4 py-2 text-sm text-muted hover:bg-panel-3"
                               }
                             >
-                              {option === "trackseer" ? "Trackseerr" : "Lidarr"}
+                              {option === "trackseerr" ? "Trackseerr" : "Lidarr"}
                             </button>
                           );
                         })}

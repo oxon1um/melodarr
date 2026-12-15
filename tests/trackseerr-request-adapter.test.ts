@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  submitTrackseerAlbumRequest,
-  submitTrackseerArtistRequest
-} from "@/lib/trackseer/requests";
-import type { TrackseerClient } from "@/lib/trackseer/client";
+  submitTrackseerrAlbumRequest,
+  submitTrackseerrArtistRequest
+} from "@/lib/trackseerr/requests";
+import type { TrackseerrClient } from "@/lib/trackseerr/client";
 
 const getArtistByForeignId = vi.fn();
 const searchArtists = vi.fn();
@@ -17,25 +17,25 @@ const client = {
   getAlbumByForeignId,
   searchAlbums,
   createRequest
-} as unknown as TrackseerClient;
+} as unknown as TrackseerrClient;
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("submitTrackseerArtistRequest", () => {
+describe("submitTrackseerrArtistRequest", () => {
   it("submits a discography request for the resolved artist", async () => {
     getArtistByForeignId.mockResolvedValue({ id: 5, artistName: "Doom" });
     createRequest.mockResolvedValue({ success: true, requestId: 99 });
 
     await expect(
-      submitTrackseerArtistRequest({
+      submitTrackseerrArtistRequest({
         artistName: "Doom",
         foreignArtistId: "mbid-1",
         userId: 42,
         client
       })
-    ).resolves.toEqual({ trackseerRequestId: 99, trackseerArtistId: 5 });
+    ).resolves.toEqual({ trackseerrRequestId: 99, trackseerrArtistId: 5 });
 
     expect(createRequest).toHaveBeenCalledWith("discography", [5], 42);
   });
@@ -45,7 +45,7 @@ describe("submitTrackseerArtistRequest", () => {
     getArtistByForeignId.mockResolvedValue({ id: 6, artistName: "Doom" });
     createRequest.mockResolvedValue({ success: true, requestId: 100 });
 
-    await submitTrackseerArtistRequest({
+    await submitTrackseerrArtistRequest({
       artistName: "Doom",
       userId: 42,
       client
@@ -59,19 +59,19 @@ describe("submitTrackseerArtistRequest", () => {
     searchArtists.mockResolvedValue([]);
 
     await expect(
-      submitTrackseerArtistRequest({ artistName: "Nobody", userId: 42, client })
+      submitTrackseerrArtistRequest({ artistName: "Nobody", userId: 42, client })
     ).rejects.toThrow(/not found in Trackseerr/);
     expect(createRequest).not.toHaveBeenCalled();
   });
 });
 
-describe("submitTrackseerAlbumRequest", () => {
+describe("submitTrackseerrAlbumRequest", () => {
   it("submits an album request for the resolved album", async () => {
     getAlbumByForeignId.mockResolvedValue({ id: 7, artistId: 5, title: "Album" });
     createRequest.mockResolvedValue({ success: true, requestId: 101 });
 
     await expect(
-      submitTrackseerAlbumRequest({
+      submitTrackseerrAlbumRequest({
         artistName: "Doom",
         albumTitle: "Album",
         foreignAlbumId: "album-mbid",
@@ -79,9 +79,9 @@ describe("submitTrackseerAlbumRequest", () => {
         client
       })
     ).resolves.toEqual({
-      trackseerRequestId: 101,
-      trackseerArtistId: 5,
-      trackseerAlbumId: 7
+      trackseerrRequestId: 101,
+      trackseerrArtistId: 5,
+      trackseerrAlbumId: 7
     });
 
     expect(createRequest).toHaveBeenCalledWith("album", [7], 42);
@@ -91,7 +91,7 @@ describe("submitTrackseerAlbumRequest", () => {
     searchAlbums.mockResolvedValue([]);
 
     await expect(
-      submitTrackseerAlbumRequest({
+      submitTrackseerrAlbumRequest({
         artistName: "Doom",
         albumTitle: "Missing",
         userId: 42,

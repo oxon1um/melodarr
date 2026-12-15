@@ -6,26 +6,26 @@ type UserRow = {
   id: string;
   username: string;
   role: string;
-  trackseerMapping: {
-    trackseerUserId: number;
-    trackseerUsername: string | null;
+  trackseerrMapping: {
+    trackseerrUserId: number;
+    trackseerrUsername: string | null;
   } | null;
 };
 
-export function TrackseerUserMappings() {
+export function TrackseerrUserMappings() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [userId, setUserId] = useState("");
-  const [trackseerUserId, setTrackseerUserId] = useState("");
-  const [trackseerUsername, setTrackseerUsername] = useState("");
+  const [trackseerrUserId, setTrackseerrUserId] = useState("");
+  const [trackseerrUsername, setTrackseerrUsername] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
     setLoading(true);
     try {
-      const response = await fetch("/api/admin/trackseer-user-mappings");
+      const response = await fetch("/api/admin/trackseerr-user-mappings");
       if (!response.ok) {
         throw new Error(await response.text());
       }
@@ -40,7 +40,23 @@ export function TrackseerUserMappings() {
   };
 
   useEffect(() => {
-    void load();
+    // Initial fetch runs as an async continuation so no setState happens
+    // synchronously inside the effect.
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin/trackseerr-user-mappings");
+        if (!response.ok) {
+          throw new Error(await response.text());
+        }
+        const data = (await response.json()) as { users?: UserRow[] };
+        setUsers(data.users ?? []);
+        setError("");
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Failed to load Trackseerr mappings");
+      } finally {
+        setLoading(false);
+      }
+    })();
   }, []);
 
   const link = async (event: React.FormEvent) => {
@@ -48,13 +64,13 @@ export function TrackseerUserMappings() {
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch("/api/admin/trackseer-user-mappings", {
+      const response = await fetch("/api/admin/trackseerr-user-mappings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId,
-          trackseerUserId: Number(trackseerUserId),
-          trackseerUsername: trackseerUsername || undefined
+          trackseerrUserId: Number(trackseerrUserId),
+          trackseerrUsername: trackseerrUsername || undefined
         })
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
@@ -63,8 +79,8 @@ export function TrackseerUserMappings() {
       }
       setMessage("Linked.");
       setUserId("");
-      setTrackseerUserId("");
-      setTrackseerUsername("");
+      setTrackseerrUserId("");
+      setTrackseerrUsername("");
       await load();
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : "Link failed");
@@ -77,7 +93,7 @@ export function TrackseerUserMappings() {
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch("/api/admin/trackseer-user-mappings", {
+      const response = await fetch("/api/admin/trackseerr-user-mappings", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId: targetUserId })
@@ -118,8 +134,8 @@ export function TrackseerUserMappings() {
           <input
             type="number"
             min={1}
-            value={trackseerUserId}
-            onChange={(event) => setTrackseerUserId(event.target.value)}
+            value={trackseerrUserId}
+            onChange={(event) => setTrackseerrUserId(event.target.value)}
             required
             className="mt-1 w-full rounded border bg-transparent px-2 py-1"
           />
@@ -127,8 +143,8 @@ export function TrackseerUserMappings() {
         <label>
           <span className="text-sm font-medium">Trackseerr username (optional)</span>
           <input
-            value={trackseerUsername}
-            onChange={(event) => setTrackseerUsername(event.target.value)}
+            value={trackseerrUsername}
+            onChange={(event) => setTrackseerrUsername(event.target.value)}
             className="mt-1 w-full rounded border bg-transparent px-2 py-1"
           />
         </label>
@@ -162,19 +178,19 @@ export function TrackseerUserMappings() {
               <tr key={user.id}>
                 <td className="border p-2">{user.username}</td>
                 <td className="border p-2">
-                  {user.trackseerMapping
-                    ? `#${user.trackseerMapping.trackseerUserId}${
-                        user.trackseerMapping.trackseerUsername
-                          ? ` (${user.trackseerMapping.trackseerUsername})`
+                  {user.trackseerrMapping
+                    ? `#${user.trackseerrMapping.trackseerrUserId}${
+                        user.trackseerrMapping.trackseerrUsername
+                          ? ` (${user.trackseerrMapping.trackseerrUsername})`
                           : ""
                       }`
                     : "Not linked"}
                 </td>
                 <td className="border p-2">
-                  {user.trackseerMapping ? "Linked" : "—"}
+                  {user.trackseerrMapping ? "Linked" : "—"}
                 </td>
                 <td className="border p-2">
-                  {user.trackseerMapping && (
+                  {user.trackseerrMapping && (
                     <button
                       type="button"
                       disabled={busy}

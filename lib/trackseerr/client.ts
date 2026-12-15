@@ -1,23 +1,34 @@
 import { clearJsonCache, fromJsonCache, fromJsonCacheWithStale, invalidateJsonCacheNamespace } from "@/lib/cache/json-cache";
 import { validateOutboundUrl } from "@/lib/http/outbound-url";
 import { getCoverFallbackImages } from "@/lib/metadata/covers";
+import { LidarrClient } from "@/lib/lidarr/client";
 
-export type TrackseerImage = {
+export type TrackseerrRequestRow = {
+  id: number;
+  type: string;
+  status: string;
+  albumId?: number;
+  albumTitle?: string;
+  artistName?: string;
+  createdAt: string;
+};
+
+export type TrackseerrImage = {
   coverType?: string;
   remoteUrl?: string;
   url?: string;
 };
 
-export type TrackseerArtistSearchResult = {
+export type TrackseerrArtistSearchResult = {
   artistName: string;
   foreignArtistId?: string;
   mbid?: string;
   overview?: string;
   status?: string;
-  images?: TrackseerImage[];
+  images?: TrackseerrImage[];
 };
 
-export type TrackseerAlbumSearchResult = {
+export type TrackseerrAlbumSearchResult = {
   title: string;
   artistName: string;
   foreignAlbumId?: string;
@@ -28,10 +39,10 @@ export type TrackseerAlbumSearchResult = {
   secondaryTypes?: string[];
   releaseStatuses?: string[];
   overview?: string;
-  images?: TrackseerImage[];
+  images?: TrackseerrImage[];
 };
 
-export type TrackseerSongSearchResult = {
+export type TrackseerrSongSearchResult = {
   title: string;
   artistName: string;
   albumTitle?: string;
@@ -40,27 +51,27 @@ export type TrackseerSongSearchResult = {
   foreignArtistId?: string;
   duration?: number;
   trackNumber?: number;
-  images?: TrackseerImage[];
+  images?: TrackseerrImage[];
 };
 
-export type TrackseerDiscoverSearchResult = {
-  artists: TrackseerArtistSearchResult[];
-  albums: TrackseerAlbumSearchResult[];
-  singles: TrackseerAlbumSearchResult[];
+export type TrackseerrDiscoverSearchResult = {
+  artists: TrackseerrArtistSearchResult[];
+  albums: TrackseerrAlbumSearchResult[];
+  singles: TrackseerrAlbumSearchResult[];
 };
 
-type TrackseerArtist = {
+type TrackseerrArtist = {
   id: number;
   artistName: string;
   foreignArtistId?: string;
   mbid?: string;
   overview?: string;
   status?: string;
-  images?: TrackseerImage[];
+  images?: TrackseerrImage[];
   albumCount?: number;
 };
 
-type TrackseerArtistAlbum = {
+type TrackseerrArtistAlbum = {
   id: number;
   title: string;
   foreignAlbumId?: string;
@@ -73,7 +84,7 @@ type TrackseerArtistAlbum = {
   artistId?: number;
   monitored?: boolean;
   releaseDate?: string;
-  images?: TrackseerImage[];
+  images?: TrackseerrImage[];
   statistics?: {
     trackFileCount?: number;
     trackCount?: number;
@@ -86,7 +97,7 @@ type TrackseerArtistAlbum = {
   };
 };
 
-type TrackseerAlbum = {
+type TrackseerrAlbum = {
   id: number;
   title: string;
   foreignAlbumId?: string;
@@ -95,7 +106,7 @@ type TrackseerAlbum = {
   albumType?: string;
   releaseDate?: string;
   added?: string;
-  images?: TrackseerImage[];
+  images?: TrackseerrImage[];
   statistics?: {
     trackFileCount?: number;
     trackCount?: number;
@@ -111,7 +122,7 @@ type TrackseerAlbum = {
   };
 };
 
-type TrackseerSong = {
+type TrackseerrSong = {
   id: number;
   title: string;
   foreignTrackId?: string;
@@ -123,7 +134,7 @@ type TrackseerSong = {
   durationMs?: number;
   discNumber?: number;
   artistName?: string;
-  images?: TrackseerImage[];
+  images?: TrackseerrImage[];
   artist?: {
     artistName?: string;
     foreignArtistId?: string;
@@ -139,16 +150,16 @@ type TrackseerSong = {
     secondaryTypes?: string[];
     releaseStatuses?: string[];
     type?: string;
-    images?: TrackseerImage[];
+    images?: TrackseerrImage[];
   };
 };
 
-type TrackseerQualityProfile = {
+type TrackseerrQualityProfile = {
   id: number;
   name?: string;
 };
 
-type TrackseerMetadataProfile = {
+type TrackseerrMetadataProfile = {
   id: number;
   name?: string;
   primaryAlbumTypes?: Array<{
@@ -165,7 +176,7 @@ type TrackseerMetadataProfile = {
   }>;
 };
 
-type TrackseerReleaseFilterRules = {
+type TrackseerrReleaseFilterRules = {
   allowedPrimaryTypes: Set<string>;
   allowedSecondaryTypes: Set<string>;
   allowedReleaseStatuses: Set<string>;
@@ -216,7 +227,7 @@ const pickStringArray = (source: Record<string, unknown> | null, ...keys: string
   return undefined;
 };
 
-const normalizeImages = (value: unknown): TrackseerImage[] | undefined => {
+const normalizeImages = (value: unknown): TrackseerrImage[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const images = value
     .map((item) => asRecord(item))
@@ -229,14 +240,14 @@ const normalizeImages = (value: unknown): TrackseerImage[] | undefined => {
   return images.length > 0 ? images : undefined;
 };
 
-const hasUsableImage = (image: TrackseerImage | undefined): boolean =>
+const hasUsableImage = (image: TrackseerrImage | undefined): boolean =>
   Boolean(
     image &&
       ((typeof image.remoteUrl === "string" && image.remoteUrl.trim().length > 0) ||
         (typeof image.url === "string" && image.url.trim().length > 0))
   );
 
-const hasUsableImageSet = (images?: TrackseerImage[]): boolean =>
+const hasUsableImageSet = (images?: TrackseerrImage[]): boolean =>
   Array.isArray(images) && images.some((image) => hasUsableImage(image));
 
 const normalizeText = (value: string | undefined): string | undefined => {
@@ -257,7 +268,7 @@ const normalizeReleaseGroup = (type?: string): "album" | "single" => {
 const firstNonEmptyText = (...values: Array<string | undefined>): string | undefined =>
   values.find((value) => typeof value === "string" && value.trim().length > 0);
 
-const firstImageSet = (...values: Array<TrackseerImage[] | undefined>): TrackseerImage[] | undefined =>
+const firstImageSet = (...values: Array<TrackseerrImage[] | undefined>): TrackseerrImage[] | undefined =>
   values.find((images) => Array.isArray(images) && images.some((img) => hasUsableImage(img)));
 
 const firstNonEmptyArray = (...values: Array<string[] | undefined>): string[] | undefined =>
@@ -266,7 +277,7 @@ const firstNonEmptyArray = (...values: Array<string[] | undefined>): string[] | 
 const firstPositiveNumber = (...values: Array<number | undefined>): number | undefined =>
   values.find((value) => typeof value === "number" && value > 0);
 
-const DEFAULT_RELEASE_FILTER_RULES = (): TrackseerReleaseFilterRules => ({
+const DEFAULT_RELEASE_FILTER_RULES = (): TrackseerrReleaseFilterRules => ({
   allowedPrimaryTypes: new Set(["album"]),
   allowedSecondaryTypes: new Set(["studio"]),
   allowedReleaseStatuses: new Set(["official"]),
@@ -292,7 +303,7 @@ const isReleaseAllowedByRules = (
     secondaryTypes?: string[];
     releaseStatuses?: string[];
   },
-  rules: TrackseerReleaseFilterRules
+  rules: TrackseerrReleaseFilterRules
 ): boolean => {
   const normalizedPrimaryType = normalizeText(album.type) ?? "album";
   if (!rules.allowedPrimaryTypes.has(normalizedPrimaryType)) {
@@ -308,7 +319,7 @@ const isReleaseAllowedByRules = (
   return releaseStatuses.some((releaseStatus) => rules.allowedReleaseStatuses.has(releaseStatus));
 };
 
-export class TrackseerClient {
+export class TrackseerrClient {
   private static readonly libraryCacheTtlMs = 5 * 60_000;
   private static readonly libraryCacheStaleMs = 30 * 60_000;
   private static readonly searchCacheTtlMs = 20_000;
@@ -323,7 +334,7 @@ export class TrackseerClient {
   ) {
     const safe = validateOutboundUrl(baseUrl);
     if (!safe.safe) {
-      throw new Error(`Trackseer base URL points to an unsafe host: ${baseUrl}`);
+      throw new Error(`Trackseerr base URL points to an unsafe host: ${baseUrl}`);
     }
   }
 
@@ -341,7 +352,7 @@ export class TrackseerClient {
   }
 
   private async fromCache<T>(scope: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
-    return TrackseerClient.fromCache(this.getCacheNamespace(), scope, ttlMs, loader);
+    return TrackseerrClient.fromCache(this.getCacheNamespace(), scope, ttlMs, loader);
   }
 
   private fromCacheWithStale<T>(
@@ -364,7 +375,7 @@ export class TrackseerClient {
   }
 
   private getCacheNamespace(): string {
-    return `trackseer:${this.baseUrl.replace(/\/$/, "")}`;
+    return `trackseerr:${this.baseUrl.replace(/\/$/, "")}`;
   }
 
   private getHeaders(init?: RequestInit): HeadersInit {
@@ -388,7 +399,7 @@ export class TrackseerClient {
 
     if (!response.ok) {
       const text = await response.text();
-      const error = new Error(`Trackseer API error (${response.status}): ${text}`);
+      const error = new Error(`Trackseerr API error (${response.status}): ${text}`);
       Object.assign(error, { status: response.status });
       throw error;
     }
@@ -420,7 +431,7 @@ export class TrackseerClient {
 
     if (!response.ok) {
       const text = await response.text();
-      const error = new Error(`Trackseer API error (${response.status}): ${text}`);
+      const error = new Error(`Trackseerr API error (${response.status}): ${text}`);
       Object.assign(error, { status: response.status });
       throw error;
     }
@@ -436,14 +447,14 @@ export class TrackseerClient {
     }
   }
 
-  private withTransformedImages<T extends { images?: TrackseerImage[] }>(value: T): T {
+  private withTransformedImages<T extends { images?: TrackseerrImage[] }>(value: T): T {
     return {
       ...value,
       images: this.transformImages(value.images)
     };
   }
 
-  private transformImages(images: TrackseerImage[] | undefined): TrackseerImage[] | undefined {
+  private transformImages(images: TrackseerrImage[] | undefined): TrackseerrImage[] | undefined {
     if (!images || images.length === 0) return undefined;
     return images.map((img) => ({
       ...img,
@@ -475,9 +486,9 @@ export class TrackseerClient {
     );
   }
 
-  async searchArtists(term: string): Promise<TrackseerArtistSearchResult[]> {
+  async searchArtists(term: string): Promise<TrackseerrArtistSearchResult[]> {
     const encoded = encodeURIComponent(term);
-    const results = await this.request<TrackseerArtistSearchResult[]>(`/api/search/artist?q=${encoded}`);
+    const results = await this.request<TrackseerrArtistSearchResult[]>(`/api/search/artist?q=${encoded}`);
     const normalizedTerm = normalizeText(term);
     const sorted = [...results].sort((left, right) => {
       const leftName = normalizeText(left.artistName);
@@ -500,9 +511,9 @@ export class TrackseerClient {
     return results.map((artist) => this.withTransformedImages(artist));
   }
 
-  async searchAlbums(term: string): Promise<TrackseerAlbumSearchResult[]> {
+  async searchAlbums(term: string): Promise<TrackseerrAlbumSearchResult[]> {
     const encoded = encodeURIComponent(term);
-    const results = await this.request<TrackseerAlbumSearchResult[]>(`/api/search/album?q=${encoded}`);
+    const results = await this.request<TrackseerrAlbumSearchResult[]>(`/api/search/album?q=${encoded}`);
     const normalizedTerm = normalizeText(term);
     const sorted = [...results].sort((left, right) => {
       const leftTitle = normalizeText(left.title);
@@ -525,9 +536,9 @@ export class TrackseerClient {
     return results.map((album) => this.withTransformedImages(album));
   }
 
-  async searchTracks(term: string): Promise<TrackseerSongSearchResult[]> {
+  async searchTracks(term: string): Promise<TrackseerrSongSearchResult[]> {
     const encoded = encodeURIComponent(term);
-    const results = await this.request<TrackseerSongSearchResult[]>(`/api/search/track?q=${encoded}`);
+    const results = await this.request<TrackseerrSongSearchResult[]>(`/api/search/track?q=${encoded}`);
     const normalizedTerm = normalizeText(term);
     const sorted = [...results].sort((left, right) => {
       const leftTitle = normalizeText(left.title);
@@ -550,61 +561,61 @@ export class TrackseerClient {
     return results.map((track) => this.withTransformedImages(track));
   }
 
-  async getArtist(id: number): Promise<TrackseerArtist | null> {
-    const artist = await this.request<TrackseerArtist>(`/api/library/artist/${id}`);
+  async getArtist(id: number): Promise<TrackseerrArtist | null> {
+    const artist = await this.request<TrackseerrArtist>(`/api/library/artist/${id}`);
     return artist ? this.withTransformedImages(artist) : null;
   }
 
-  async getAlbum(id: number): Promise<TrackseerAlbum | null> {
-    const album = await this.request<TrackseerAlbum>(`/api/library/album/${id}`);
+  async getAlbum(id: number): Promise<TrackseerrAlbum | null> {
+    const album = await this.request<TrackseerrAlbum>(`/api/library/album/${id}`);
     return album ? this.withTransformedImages(album) : null;
   }
 
-  async getTrack(id: number): Promise<TrackseerSong | null> {
-    const track = await this.request<TrackseerSong>(`/api/library/track/${id}`);
+  async getTrack(id: number): Promise<TrackseerrSong | null> {
+    const track = await this.request<TrackseerrSong>(`/api/library/track/${id}`);
     return track ? this.withTransformedImages(track) : null;
   }
 
-  async getAlbumByForeignId(foreignAlbumId: string): Promise<TrackseerAlbum | null> {
-    const album = await this.request<TrackseerAlbum>(`/api/library/album/foreign/${foreignAlbumId}`);
+  async getAlbumByForeignId(foreignAlbumId: string): Promise<TrackseerrAlbum | null> {
+    const album = await this.request<TrackseerrAlbum>(`/api/library/album/foreign/${foreignAlbumId}`);
     return album ? this.withTransformedImages(album) : null;
   }
 
-  async getArtistByForeignId(foreignArtistId: string): Promise<TrackseerArtist | null> {
-    const artist = await this.request<TrackseerArtist>(`/api/library/artist/foreign/${foreignArtistId}`);
+  async getArtistByForeignId(foreignArtistId: string): Promise<TrackseerrArtist | null> {
+    const artist = await this.request<TrackseerrArtist>(`/api/library/artist/foreign/${foreignArtistId}`);
     return artist ? this.withTransformedImages(artist) : null;
   }
 
-  async getAlbumTracks(albumId: number): Promise<TrackseerSong[]> {
-    const tracks = await this.request<TrackseerSong[]>(`/api/library/album/${albumId}/tracks`);
+  async getAlbumTracks(albumId: number): Promise<TrackseerrSong[]> {
+    const tracks = await this.request<TrackseerrSong[]>(`/api/library/album/${albumId}/tracks`);
     return tracks.map((track) => this.withTransformedImages(track));
   }
 
-  async getAllAlbums(): Promise<TrackseerAlbum[]> {
+  async getAllAlbums(): Promise<TrackseerrAlbum[]> {
     return this.fromCache(
       "all-albums",
-      TrackseerClient.libraryCacheTtlMs,
+      TrackseerrClient.libraryCacheTtlMs,
       async () => {
-        const albums = await this.request<TrackseerAlbum[]>("/api/library/albums");
+        const albums = await this.request<TrackseerrAlbum[]>("/api/library/albums");
         return albums.map((album) => this.withTransformedImages(album));
       }
     );
   }
 
-  async getAllArtists(): Promise<TrackseerArtist[]> {
+  async getAllArtists(): Promise<TrackseerrArtist[]> {
     return this.fromCache(
       "all-artists",
-      TrackseerClient.libraryCacheTtlMs,
+      TrackseerrClient.libraryCacheTtlMs,
       async () => {
-        const artists = await this.request<TrackseerArtist[]>("/api/library/artists");
+        const artists = await this.request<TrackseerrArtist[]>("/api/library/artists");
         return artists.map((artist) => this.withTransformedImages(artist));
       }
     );
   }
 
-  async getAlbumByForeignIdWithArtist(foreignAlbumId: string, artistName?: string): Promise<TrackseerAlbum | null> {
+  async getAlbumByForeignIdWithArtist(foreignAlbumId: string, artistName?: string): Promise<TrackseerrAlbum | null> {
     const encoded = encodeURIComponent(foreignAlbumId);
-    const album = await this.request<TrackseerAlbum | null>(`/api/library/album/foreign/${encoded}`);
+    const album = await this.request<TrackseerrAlbum | null>(`/api/library/album/foreign/${encoded}`);
     return album ? this.withTransformedImages(album) : null;
   }
 
@@ -625,43 +636,19 @@ export class TrackseerClient {
     }
   }
 
-  async getRequests(state?: string): Promise<Array<{
-        id: number;
-        type: string;
-        status: string;
-        albumId?: number;
-        albumTitle?: string;
-        artistName?: string;
-        createdAt: string;
-      }>> {
-        const params = state ? `?state=${state}` : "";
-        const data = await this.request<
-          | Array<{
-              id: number;
-              type: string;
-              status: string;
-              albumId?: number;
-              albumTitle?: string;
-              artistName?: string;
-              createdAt: string;
-            }>
-          | { requests: Array<{
-              id: number;
-              type: string;
-              status: string;
-              albumId?: number;
-              albumTitle?: string;
-              artistName?: string;
-              createdAt: string;
-            }> }
-        >(`/api/requests${params}`);
+  async getRequests(state?: string): Promise<Array<TrackseerrRequestRow>> {
+    const params = state ? `?state=${state}` : "";
+    const data = await this.request<
+      | Array<TrackseerrRequestRow>
+      | { requests: Array<TrackseerrRequestRow> }
+    >(`/api/requests${params}`);
 
-        if (Array.isArray(data)) return data;
-        if (data && Array.isArray((data as { requests?: unknown }).requests)) {
-          return (data as { requests: Array<any> }).requests;
-        }
-        return [];
-      }
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray((data as { requests?: unknown }).requests)) {
+      return (data as { requests: Array<TrackseerrRequestRow> }).requests;
+    }
+    return [];
+  }
 
     async cancelRequest(id: number | string): Promise<{ success: boolean; error?: string }> {
       try {
@@ -702,7 +689,7 @@ export class TrackseerClient {
     });
 
     if (!response.ok) {
-      throw new Error(`Trackseer missing tracks error (${response.status})`);
+      throw new Error(`Trackseerr missing tracks error (${response.status})`);
     }
 
     if (fmt === "json") {
@@ -719,19 +706,19 @@ export class TrackseerClient {
     return { success: true };
   }
 
-  async getQualityProfiles(): Promise<TrackseerQualityProfile[]> {
-    return this.request<TrackseerQualityProfile[]>("/api/quality-profiles");
+  async getQualityProfiles(): Promise<TrackseerrQualityProfile[]> {
+    return this.request<TrackseerrQualityProfile[]>("/api/quality-profiles");
   }
 
-  async getMetadataProfiles(): Promise<TrackseerMetadataProfile[]> {
-    return this.request<TrackseerMetadataProfile[]>("/api/metadata-profiles");
+  async getMetadataProfiles(): Promise<TrackseerrMetadataProfile[]> {
+    return this.request<TrackseerrMetadataProfile[]>("/api/metadata-profiles");
   }
 
   async getRootFolders(): Promise<Array<{ id: number; path: string; accessible?: boolean }>> {
     return this.request<Array<{ id: number; path: string; accessible?: boolean }>>("/api/root-folders");
   }
 
-  async getReleaseFilterRules(profileId?: number | null): Promise<TrackseerReleaseFilterRules> {
+  async getReleaseFilterRules(profileId?: number | null): Promise<TrackseerrReleaseFilterRules> {
     const effectiveProfileId = profileId && profileId > 0
       ? profileId
       : (await this.getEffectiveAddDefaults()).metadataProfileId;
@@ -767,23 +754,22 @@ export class TrackseerClient {
   }
 }
 
-export const createTrackseerClient = (): TrackseerClient => {
-  const baseUrl = process.env.TRACKSEER_URL || "http://trackseer:5250";
+export const createTrackseerrClient = (): TrackseerrClient => {
+  const baseUrl = process.env.TRACKSEERR_URL || "http://trackseerr:5250";
   const feedToken = process.env.FEED_TOKEN;
-  return new TrackseerClient(baseUrl, feedToken);
+  return new TrackseerrClient(baseUrl, feedToken);
 };
 
-export const createLidarrClient = (): any => {
-  const { LidarrClient } = require("@/lib/lidarr/client");
+export const createLidarrClient = (): LidarrClient => {
   const baseUrl = process.env.LIDARR_URL || "http://lidarr:8686";
-  const apiKey = process.env.LIDARR_API_KEY;
+  const apiKey = process.env.LIDARR_API_KEY ?? "";
   return new LidarrClient(baseUrl, apiKey);
 };
 
-export const createRequestClient = (): any => {
-  const useTrackseer = process.env.MELODARR_REQUEST_BACKEND === "trackseer";
-  if (useTrackseer) {
-    return createTrackseerClient();
+export const createRequestClient = (): TrackseerrClient | LidarrClient => {
+  const useTrackseerr = process.env.MELODARR_REQUEST_BACKEND === "trackseerr";
+  if (useTrackseerr) {
+    return createTrackseerrClient();
   }
   return createLidarrClient();
 };

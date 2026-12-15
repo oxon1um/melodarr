@@ -1,18 +1,18 @@
-export type TrackseerUserMapping = {
+export type TrackseerrUserMapping = {
   id: string;
   userId: string;
-  trackseerUserId: number;
-  trackseerUsername: string | null;
+  trackseerrUserId: number;
+  trackseerrUsername: string | null;
   linkedAt: Date;
   linkedBy: string | null;
   updatedAt: Date;
 };
 
-export type TrackseerUserResolution =
+export type TrackseerrUserResolution =
   | {
       ok: true;
-      trackseerUserId: number;
-      trackseerUsername: string | null;
+      trackseerrUserId: number;
+      trackseerrUsername: string | null;
       source: "mapping" | "default";
     }
   | {
@@ -22,28 +22,28 @@ export type TrackseerUserResolution =
       message: string;
     };
 
-export class TrackseerUserMappingError extends Error {
+export class TrackseerrUserMappingError extends Error {
   constructor(
     message: string,
     readonly status: number,
     readonly code: string
   ) {
     super(message);
-    this.name = "TrackseerUserMappingError";
+    this.name = "TrackseerrUserMappingError";
   }
 }
 
 export type MappingClient = {
-  userTrackseerMapping: {
+  userTrackseerrMapping: {
     create(args: {
       data: {
         userId: string;
-        trackseerUserId: number;
-        trackseerUsername: string | null;
+        trackseerrUserId: number;
+        trackseerrUsername: string | null;
         linkedBy: string;
       };
-    }): Promise<TrackseerUserMapping>;
-    delete(args: { where: { userId: string } }): Promise<TrackseerUserMapping>;
+    }): Promise<TrackseerrUserMapping>;
+    delete(args: { where: { userId: string } }): Promise<TrackseerrUserMapping>;
   };
 };
 
@@ -64,25 +64,25 @@ const isRecordNotFound = (error: unknown): boolean => isPrismaError(error, "P202
  * A per-user mapping wins; otherwise the optional default is used; with neither
  * the request must fail closed rather than guessing an account.
  */
-export const resolveTrackseerUser = (input: {
-  mapping: TrackseerUserMapping | null;
-  defaultTrackseerUserId?: number | null;
+export const resolveTrackseerrUser = (input: {
+  mapping: TrackseerrUserMapping | null;
+  defaultTrackseerrUserId?: number | null;
   melodarrUserId: string;
-}): TrackseerUserResolution => {
+}): TrackseerrUserResolution => {
   if (input.mapping) {
     return {
       ok: true,
-      trackseerUserId: input.mapping.trackseerUserId,
-      trackseerUsername: input.mapping.trackseerUsername,
+      trackseerrUserId: input.mapping.trackseerrUserId,
+      trackseerrUsername: input.mapping.trackseerrUsername,
       source: "mapping"
     };
   }
 
-  if (input.defaultTrackseerUserId != null) {
+  if (input.defaultTrackseerrUserId != null) {
     return {
       ok: true,
-      trackseerUserId: input.defaultTrackseerUserId,
-      trackseerUsername: null,
+      trackseerrUserId: input.defaultTrackseerrUserId,
+      trackseerrUsername: null,
       source: "default"
     };
   }
@@ -95,27 +95,27 @@ export const resolveTrackseerUser = (input: {
   };
 };
 
-export const linkTrackseerUser = async (
+export const linkTrackseerrUser = async (
   client: MappingWriteClient,
   input: {
     userId: string;
-    trackseerUserId: number;
-    trackseerUsername?: string | null;
+    trackseerrUserId: number;
+    trackseerrUsername?: string | null;
     linkedBy: string;
   }
-): Promise<TrackseerUserMapping> => {
+): Promise<TrackseerrUserMapping> => {
   try {
-    return await client.userTrackseerMapping.create({
+    return await client.userTrackseerrMapping.create({
       data: {
         userId: input.userId,
-        trackseerUserId: input.trackseerUserId,
-        trackseerUsername: input.trackseerUsername ?? null,
+        trackseerrUserId: input.trackseerrUserId,
+        trackseerrUsername: input.trackseerrUsername ?? null,
         linkedBy: input.linkedBy
       }
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new TrackseerUserMappingError(
+      throw new TrackseerrUserMappingError(
         "This user or Trackseerr account is already linked.",
         409,
         "conflict"
@@ -125,15 +125,15 @@ export const linkTrackseerUser = async (
   }
 };
 
-export const unlinkTrackseerUser = async (
+export const unlinkTrackseerrUser = async (
   client: MappingWriteClient,
   userId: string
 ): Promise<void> => {
   try {
-    await client.userTrackseerMapping.delete({ where: { userId } });
+    await client.userTrackseerrMapping.delete({ where: { userId } });
   } catch (error) {
     if (isRecordNotFound(error)) {
-      throw new TrackseerUserMappingError(
+      throw new TrackseerrUserMappingError(
         "No Trackseerr mapping is linked to this user.",
         404,
         "not_found"
