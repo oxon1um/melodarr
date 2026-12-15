@@ -9,6 +9,7 @@ import {
   createAlbumRequest,
   createArtistRequest,
   syncSubmittedAlbumRequestsIfStale,
+  syncTrackseerRequestsIfStale
 } from "@/lib/requests/service";
 import { shouldRunRequestListSync } from "@/lib/requests/sync-rate-limit";
 
@@ -29,12 +30,15 @@ export async function GET(req: NextRequest) {
     const user = await requireUser(req);
 
     if (await shouldRunRequestListSync(user)) {
-      try {
-        await syncSubmittedAlbumRequestsIfStale();
-      } catch {
-        // Keep request listings available even when sync cannot run.
-      }
-    }
+          try {
+            await Promise.all([
+              syncSubmittedAlbumRequestsIfStale().catch(() => undefined),
+              syncTrackseerRequestsIfStale().catch(() => undefined)
+            ]);
+          } catch {
+            // Keep request listings available even when sync cannot run.
+          }
+        }
 
     const statusFilterRaw = req.nextUrl.searchParams.get("status");
     const cursor = req.nextUrl.searchParams.get("cursor") || undefined;

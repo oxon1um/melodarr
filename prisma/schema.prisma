@@ -26,6 +26,11 @@ enum RequestType {
   ALBUM
 }
 
+enum RequestProvider {
+  LIDARR
+  TRACKSEER
+}
+
 model User {
   id             String    @id @default(cuid())
   jellyfinUserId String?   @unique
@@ -34,9 +39,23 @@ model User {
   role           Role      @default(USER)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
-  lastLoginAt    DateTime?
+  lastLoginAt       DateTime?
   sessions       Session[]
   requests       Request[]
+  trackseerMapping UserTrackseerMapping?
+}
+
+model UserTrackseerMapping {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  trackseerUserId   Int      @unique
+  trackseerUsername String?
+  linkedAt          DateTime @default(now())
+  linkedBy          String?
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([trackseerUserId])
 }
 
 model Session {
@@ -61,9 +80,14 @@ model Request {
   mbid             String?
   status           RequestStatus @default(PENDING)
   lidarrArtistId   Int?
-  lidarrAlbumId    Int?
-  lidarrResponse   Json?
-  failureReason    String?
+    lidarrAlbumId    Int?
+    lidarrResponse   Json?
+    provider         RequestProvider @default(LIDARR)
+    trackseerRequestId Int?
+    trackseerUserId  Int?
+    trackseerArtistId Int?
+    trackseerAlbumId  Int?
+    failureReason    String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
   requestedBy      User          @relation(fields: [requestedById], references: [id], onDelete: Cascade)
@@ -86,8 +110,11 @@ model AppConfig {
   lidarrQualityProfileId   Int?
   lidarrMetadataProfileId  Int?
   lidarrMonitorMode        String?  @default("all")
-  requestAutoApprove       Boolean  @default(true)
-  debugMode                Boolean  @default(false)
+    requestAutoApprove       Boolean  @default(true)
+    debugMode                Boolean  @default(false)
+    trackseerUrl             String?
+    feedTokenEncrypted       String?
+    libraryManager           String?  @default("lidarr")
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 }

@@ -1,11 +1,16 @@
-import { RequestStatus } from "@prisma/client";
+import { RequestProvider, RequestStatus } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { jsonError, jsonOk } from "@/lib/http";
 import { validateMutationRequest } from "@/lib/http/mutation-guard";
-import { approvePendingRequest, deleteRequestFromLidarr } from "@/lib/requests/service";
+import {
+  ACTIVE_STATUSES,
+  approvePendingRequest,
+  cancelTrackseerRequest,
+  deleteRequestFromLidarr
+} from "@/lib/requests/service";
 
 const updateSchema = z.object({
   action: z.enum(["approve", "reject", "deleteFromLidarr"])
@@ -60,12 +65,30 @@ export async function DELETE(
     if (blocked) return blocked;
 
     await requireAdmin(req);
-    const { id } = await context.params;
+        const { id } = await context.params;
 
-    // Delete the request
-    await prisma.request.delete({
-      where: { id }
-    });
+        const existing = await prisma.request.findUnique({
+          where: { id },
+          select: { provider: true, status: true }
+        });
+
+        if (existing && existing.provider === RequestProvider.TRACKSEER) {
+          if (ACTIVE_STATUSES.includes(existing.status)) {
+            try {
+              await cancelTrackseerRequest(id);
+            } catch (error) {
+              return jsonError(
+                error instanceof Error ? error.message : "Failed to cancel the Trackseerr request",
+                502
+              );
+            }
+          }
+        }
+
+        // Delete the request
+        await prisma.request.delete({
+          where: { id }
+        });
 
     return jsonOk({ success: true });
   } catch (error) {

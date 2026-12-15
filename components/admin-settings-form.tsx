@@ -17,9 +17,10 @@ type SettingsPayload = {
   lidarrQualityProfileId: number | null;
   lidarrMetadataProfileId: number | null;
   lidarrMonitorMode: string;
-  requestAutoApprove: boolean;
-  debugMode: boolean;
-};
+    requestAutoApprove: boolean;
+    debugMode: boolean;
+    libraryManager: string;
+  };
 
 type PasswordPayload = {
   currentPassword: string;
@@ -38,8 +39,9 @@ const defaultState: SettingsPayload = {
   lidarrMetadataProfileId: null,
   lidarrMonitorMode: "all",
   requestAutoApprove: true,
-  debugMode: false
-};
+    debugMode: false,
+    libraryManager: "lidarr"
+  };
 
 const defaultPasswordState: PasswordPayload = {
   currentPassword: "",
@@ -78,7 +80,7 @@ export function AdminSettingsForm() {
     void run();
   }, [toast]);
 
-  const normalizedPayload = (extra?: { testJellyfin?: boolean; testLidarr?: boolean }) => ({
+  const normalizedPayload = (extra?: { testJellyfin?: boolean; testLidarr?: boolean; testLibraryManager?: boolean }) => ({
     ...extra,
     appUrl: state.appUrl?.trim() ? state.appUrl.trim() : null,
     jellyfinUrl: state.jellyfinUrl?.trim() ? state.jellyfinUrl.trim() : null,
@@ -90,10 +92,11 @@ export function AdminSettingsForm() {
     lidarrMetadataProfileId: state.lidarrMetadataProfileId,
     lidarrMonitorMode: state.lidarrMonitorMode?.trim() ? state.lidarrMonitorMode.trim() : "all",
     requestAutoApprove: state.requestAutoApprove,
-    debugMode: state.debugMode
-  });
+        debugMode: state.debugMode,
+        libraryManager: state.libraryManager
+      });
 
-  const sendUpdate = async (extra?: { testJellyfin?: boolean; testLidarr?: boolean }) => {
+  const sendUpdate = async (extra?: { testJellyfin?: boolean; testLidarr?: boolean; testLibraryManager?: boolean }) => {
     const response = await fetch(withBasePath("/api/settings"), {
       method: "PUT",
       headers: {
@@ -194,16 +197,23 @@ export function AdminSettingsForm() {
 
     try {
       ok =
-        service === "jellyfin"
-          ? await sendUpdate({ testJellyfin: true })
-          : await sendUpdate({ testLidarr: true });
+              service === "jellyfin"
+                ? await sendUpdate({ testJellyfin: true })
+                : await sendUpdate({
+                    testLidarr: true,
+                    testLibraryManager: state.libraryManager === "trackseer"
+                  });
     } finally {
       setTestingService(null);
     }
 
     if (ok) {
       toast.success(
-        service === "jellyfin" ? "Jellyfin connection succeeded." : "Lidarr connection succeeded.",
+        service === "jellyfin"
+        ? "Jellyfin connection succeeded."
+        : state.libraryManager === "trackseer"
+          ? "Trackseerr connection succeeded."
+          : "Lidarr connection succeeded.",
         "Connection Test"
       );
     }
@@ -303,9 +313,36 @@ export function AdminSettingsForm() {
           </section>
 
           <section className="space-y-4 rounded-2xl border border-[var(--edge)] bg-panel-2/30 p-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl brand-lidarr-icon" aria-label="Lidarr">
+                      <h2 className="section-heading leading-none">Library Manager</h2>
+                      <p className="text-sm text-muted">
+                        Exactly one system manages the library. The inactive side’s settings are preserved.
+                      </p>
+                      <div className="flex flex-wrap gap-2" role="group" aria-label="Library manager">
+                        {(["trackseer", "lidarr"] as const).map((option) => {
+                          const active = state.libraryManager === option;
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => setState((prev) => ({ ...prev, libraryManager: option }))}
+                              className={
+                                active
+                                  ? "rounded-lg border border-[var(--brand)] bg-[var(--brand)] px-4 py-2 text-sm font-medium text-white"
+                                  : "rounded-lg border border-[var(--edge)] px-4 py-2 text-sm text-muted hover:bg-panel-3"
+                              }
+                            >
+                              {option === "trackseer" ? "Trackseerr" : "Lidarr"}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+
+                    <section className="space-y-4 rounded-2xl border border-[var(--edge)] bg-panel-2/30 p-5">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-xl brand-lidarr-icon" aria-label="Lidarr">
                   <Image src={withBasePath("/brands/lidarr.svg")} alt="" aria-hidden width={22} height={22} className="h-5 w-5" />
                 </div>
                 <h2 className="section-heading leading-none">Lidarr</h2>

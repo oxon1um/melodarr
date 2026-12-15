@@ -5,6 +5,8 @@ import { toSafeApiError } from "@/lib/http/upstream-errors";
 import { normalizeText } from "@/lib/search/text";
 import { withOptimizedImageUrlsForMany } from "@/lib/images";
 import { LidarrClient } from "@/lib/lidarr/client";
+import { TrackseerClient } from "@/lib/trackseer/client";
+import type { TrackseerArtistSearchResult, TrackseerAlbumSearchResult, TrackseerSongSearchResult } from "@/lib/trackseer/client";
 import { enforceSearchRateLimit } from "@/lib/search/rate-limit";
 import { getRuntimeConfig } from "@/lib/settings/store";
 
@@ -37,61 +39,77 @@ export async function GET(req: NextRequest) {
     }
 
     const config = await getRuntimeConfig();
-    if (!config.lidarrUrl || !config.lidarrApiKey) {
-      return jsonError("Lidarr is not configured", 500);
-    }
+    const useTrackseer = config.trackseerUrl && config.feedToken;
+    const trackseer = useTrackseer
+      ? new TrackseerClient(config.trackseerUrl!, config.feedToken!)
+      : null;
+    const lidarr = new LidarrClient(config.lidarrUrl!, config.lidarrApiKey!);
 
-    const lidarr = new LidarrClient(config.lidarrUrl, config.lidarrApiKey);
-    const results = await lidarr.searchDiscover(query, config.lidarrMetadataProfileId);
+        let artists: TrackseerArtistSearchResult[];
+        let albums: TrackseerAlbumSearchResult[];
+        let singles: TrackseerSongSearchResult[];
 
-    const trackedAlbums = await lidarr.getAllAlbums();
-    const trackedByForeignId = new Map(
-      trackedAlbums
-        .filter((album) => album.foreignAlbumId)
-        .map((album) => [album.foreignAlbumId as string, album])
-    );
-    const trackedByName = new Map(
-      trackedAlbums.map((album) => [
-        `${normalizeText(album.artist?.artistName)}:${normalizeText(album.title)}`,
-        album
-      ])
-    );
-    const relevantTrackedAlbums = [...results.albums, ...results.singles]
-      .map((album) =>
-        album.foreignAlbumId
-          ? trackedByForeignId.get(album.foreignAlbumId)
-          : trackedByName.get(`${normalizeText(album.artistName)}:${normalizeText(album.title)}`)
-      )
-      .filter((album): album is NonNullable<typeof album> => Boolean(album));
-    const fallbackTrackedAlbums = relevantTrackedAlbums.filter((album) =>
-      lidarr.albumNeedsFileCountFallback(album)
-    );
-    const fileCounts = await lidarr.getAlbumFileCounts(fallbackTrackedAlbums.map((album) => album.id));
+        if (trackseer) {
+          [artists, albums, singles] = await Promise.all([
+            trackseer.searchArtists(query),
+            trackseer.searchAlbums(query),
+            trackseer.searchTracks(query),
+          ]);
+        } else {
+          const results = await lidarr.searchDiscover(query, config.lidarrMetadataProfileId);
+          artists = results.artists;
+          albums = results.albums;
+          singles = results.singles;
+        }
 
-    const mapStatus = (album: typeof results.albums[number]): AlbumWithStatus => ({
-      ...album,
-      ...(function resolveStatus() {
-        const trackedAlbum = album.foreignAlbumId
-          ? trackedByForeignId.get(album.foreignAlbumId)
-          : trackedByName.get(`${normalizeText(album.artistName)}:${normalizeText(album.title)}`);
+        const trackedAlbums = await lidarr.getAllAlbums();
+        const trackedByForeignId = new Map(
+          trackedAlbums
+            .filter((album) => album.foreignAlbumId)
+            .map((album) => [album.foreignAlbumId as string, album])
+        );
+        const trackedByName = new Map(
+          trackedAlbums.map((album) => [
+            `${normalizeText(album.artist?.artistName)}:${normalizeText(album.title)}`,
+            album
+          ])
+        );
+        const relevantTrackedAlbums = [...albums, ...singles]
+          .map((album) =>
+            album.foreignAlbumId
+              ? trackedByForeignId.get(album.foreignAlbumId)
+              : trackedByName.get(`${normalizeText(album.artistName)}:${normalizeText(album.title)}`)
+          )
+          .filter((album): album is NonNullable<typeof album> => Boolean(album));
+        const fallbackTrackedAlbums = relevantTrackedAlbums.filter((album) =>
+          lidarr.albumNeedsFileCountFallback(album)
+        );
+        const fileCounts = await lidarr.getAlbumFileCounts(fallbackTrackedAlbums.map((album) => album.id));
 
-        return {
-          isTracked: trackedAlbum?.monitored === true,
-          hasFiles: trackedAlbum
-            ? lidarr.isAlbumFullyAvailable(trackedAlbum, fileCounts[trackedAlbum.id] ?? 0)
-            : false
-        };
-      })()
-    });
+        const mapStatus = (album: typeof albums[number]): AlbumWithStatus => ({
+          ...album,
+          ...(function resolveStatus() {
+            const trackedAlbum = album.foreignAlbumId
+              ? trackedByForeignId.get(album.foreignAlbumId)
+              : trackedByName.get(`${normalizeText(album.artistName)}:${normalizeText(album.title)}`);
 
-    const albumsWithStatus: AlbumWithStatus[] = results.albums.map(mapStatus);
-    const singlesWithStatus: AlbumWithStatus[] = results.singles.map(mapStatus);
+            return {
+              isTracked: trackedAlbum?.monitored === true,
+              hasFiles: trackedAlbum
+                ? lidarr.isAlbumFullyAvailable(trackedAlbum, fileCounts[trackedAlbum.id] ?? 0)
+                : false
+            };
+          })()
+        });
 
-    return jsonOk({
-      artists: await withOptimizedImageUrlsForMany(results.artists),
-      albums: await withOptimizedImageUrlsForMany(albumsWithStatus),
-      singles: await withOptimizedImageUrlsForMany(singlesWithStatus)
-    });
+        const albumsWithStatus: AlbumWithStatus[] = albums.map(mapStatus);
+        const singlesWithStatus: AlbumWithStatus[] = singles.map(mapStatus);
+
+        return jsonOk({
+          artists: await withOptimizedImageUrlsForMany(artists),
+          albums: await withOptimizedImageUrlsForMany(albumsWithStatus),
+          singles: await withOptimizedImageUrlsForMany(singlesWithStatus)
+        });
   } catch (error) {
     const safe = toSafeApiError(error, "Failed to search discovery results", LIDARR_SEARCH_ERROR_MESSAGE);
     return jsonError(safe.message, safe.status);

@@ -5,12 +5,13 @@ import { jsonError, jsonOk } from "@/lib/http";
 import { validateMutationRequest } from "@/lib/http/mutation-guard";
 import { JellyfinClient } from "@/lib/jellyfin/client";
 import { LidarrClient } from "@/lib/lidarr/client";
+import { TrackseerClient } from "@/lib/trackseer/client";
 import { prisma } from "@/lib/db/prisma";
 import { getRuntimeConfig, updateConfig } from "@/lib/settings/store";
 
 class ConnectionTestError extends Error {}
 
-const connectionTestMessage = (service: "Jellyfin" | "Lidarr", error: unknown): string => {
+const connectionTestMessage = (service: "Jellyfin" | "Lidarr" | "Trackseerr", error: unknown): string => {
   const detail = error instanceof Error ? error.message : "Unknown error";
   if (detail.startsWith("fetch failed") || detail.toLowerCase().includes("timeout")) {
     return `${service} did not respond within 5 seconds. Check the server URL and network access.`;
@@ -30,9 +31,11 @@ const settingsSchema = z.object({
   lidarrMetadataProfileId: z.number().int().positive().nullable().optional(),
   lidarrMonitorMode: z.string().min(1).nullable().optional(),
   requestAutoApprove: z.boolean().optional(),
-  debugMode: z.boolean().optional(),
-  testJellyfin: z.boolean().optional(),
-  testLidarr: z.boolean().optional()
+    debugMode: z.boolean().optional(),
+      libraryManager: z.enum(["lidarr", "trackseer"]).optional(),
+      testJellyfin: z.boolean().optional(),
+      testLidarr: z.boolean().optional(),
+      testLibraryManager: z.boolean().optional()
 });
 
 export async function GET(req: NextRequest) {
@@ -110,8 +113,11 @@ export async function PUT(req: NextRequest) {
       updateInput.requestAutoApprove = payload.requestAutoApprove;
     }
     if (Object.prototype.hasOwnProperty.call(payload, "debugMode")) {
-      updateInput.debugMode = payload.debugMode;
-    }
+          updateInput.debugMode = payload.debugMode;
+        }
+        if (Object.prototype.hasOwnProperty.call(payload, "libraryManager")) {
+          updateInput.libraryManager = payload.libraryManager;
+        }
 
     if (
       Object.prototype.hasOwnProperty.call(payload, "lidarrApiKey") &&
@@ -150,6 +156,35 @@ export async function PUT(req: NextRequest) {
         await jellyfin.healthCheck();
       } catch (error) {
         throw new ConnectionTestError(connectionTestMessage("Jellyfin", error));
+      }
+    }
+
+    if (payload.testLibraryManager) {
+      if (resolvedConfig.libraryManager === "trackseer") {
+        if (!resolvedConfig.trackseerUrl) {
+          return jsonError("Set Trackseerr server URL before testing connection", 400);
+        }
+        if (!resolvedConfig.feedToken) {
+          return jsonError("Set Trackseerr API key before testing connection", 400);
+        }
+
+        const trackseer = new TrackseerClient(resolvedConfig.trackseerUrl, resolvedConfig.feedToken);
+        try {
+          await trackseer.healthCheck();
+        } catch (error) {
+          throw new ConnectionTestError(connectionTestMessage("Trackseerr", error));
+        }
+      } else if (!resolvedConfig.lidarrUrl) {
+        return jsonError("Set Lidarr server URL before testing connection", 400);
+      } else if (!resolvedConfig.lidarrApiKey) {
+        return jsonError("Set Lidarr API key before testing connection", 400);
+      } else {
+        const lidarr = new LidarrClient(resolvedConfig.lidarrUrl, resolvedConfig.lidarrApiKey);
+        try {
+          await lidarr.healthCheck();
+        } catch (error) {
+          throw new ConnectionTestError(connectionTestMessage("Lidarr", error));
+        }
       }
     }
 

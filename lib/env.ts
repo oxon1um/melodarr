@@ -27,7 +27,10 @@ export const env = {
   lidarrMetadataProfileId: toInt(process.env.LIDARR_METADATA_PROFILE_ID),
   lidarrMonitorMode: process.env.LIDARR_MONITOR_MODE,
   requestAutoApprove: toBool(process.env.REQUEST_AUTO_APPROVE),
-  trustedProxy: toBool(process.env.TRUSTED_PROXY) ?? false
-};
+  trustedProxy: toBool(process.env.TRUSTED_PROXY) ?? false,
+  trackseerUrl: process.env.TRACKSEER_URL,
+    feedToken: process.env.FEED_TOKEN,
+    libraryManager: process.env.MELODARR_LIBRARY_MANAGER
+  };
 
 export const isProduction = env.nodeEnv === "production";
