@@ -3,15 +3,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { Role, User } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isProduction } from "@/lib/env";
+import { isHttpsRequest } from "@/lib/http/protocol";
 
 export const SESSION_COOKIE = "melodarr_session";
 const SESSION_TTL_DAYS = 14;
 
-const shouldUseSecureCookies = async (): Promise<boolean> => {
+type HeaderReader = {
+  get(name: string): string | null;
+};
+
+const shouldUseSecureCookies = async (headers: HeaderReader): Promise<boolean> => {
   if (!isProduction) return false;
-  // Always use Secure cookies in production; the browser will only send
-  // the cookie over HTTPS connections regardless of the app URL.
-  return true;
+  // Browsers silently drop Secure cookies set over plain HTTP (localhost
+  // excepted), which makes login appear to succeed while the session never
+  // persists. Tie the flag to the protocol the request actually arrived on:
+  // Forwarded / x-forwarded-proto from the edge proxy first, then the
+  // configured app URL, defaulting to insecure.
+  return isHttpsRequest(headers);
 };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -35,9 +43,10 @@ export const createSession = async (userId: string) => {
 export const attachSessionCookie = async (
   response: NextResponse,
   token: string,
-  expiresAt: Date
+  expiresAt: Date,
+  headers: HeaderReader
 ): Promise<NextResponse> => {
-  const secure = await shouldUseSecureCookies();
+  const secure = await shouldUseSecureCookies(headers);
   response.cookies.set({
     name: SESSION_COOKIE,
     value: token,
@@ -51,8 +60,11 @@ export const attachSessionCookie = async (
   return response;
 };
 
-export const clearSessionCookie = async (response: NextResponse): Promise<NextResponse> => {
-  const secure = await shouldUseSecureCookies();
+export const clearSessionCookie = async (
+  response: NextResponse,
+  headers: HeaderReader
+): Promise<NextResponse> => {
+  const secure = await shouldUseSecureCookies(headers);
   response.cookies.set({
     name: SESSION_COOKIE,
     value: "",

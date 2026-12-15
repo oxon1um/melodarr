@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
         }
       });
 
-      return await attachSessionCookie(response, session.token, session.expiresAt);
+      return await attachSessionCookie(response, session.token, session.expiresAt, req.headers);
     }
 
     const user = await prisma.user.findUnique({
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return await attachSessionCookie(response, session.token, session.expiresAt);
+    return await attachSessionCookie(response, session.token, session.expiresAt, req.headers);
   } catch (error) {
     if (error instanceof z.ZodError) {
       return jsonError(error.issues[0]?.message ?? "Invalid payload", 400);

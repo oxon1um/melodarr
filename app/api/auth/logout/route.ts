@@ -10,5 +10,5 @@ export async function POST(req: NextRequest) {
   await deleteSessionToken(token);
 
   const response = NextResponse.json({ ok: true });
-  return await clearSessionCookie(response);
+  return await clearSessionCookie(response, req.headers);
 }

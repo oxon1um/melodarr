@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
 
     const session = await createSession(user.id);
     const response = NextResponse.json({ ok: true });
-    return await attachSessionCookie(response, session.token, session.expiresAt);
+    return await attachSessionCookie(response, session.token, session.expiresAt, req.headers);
   } catch (error) {
     if (error instanceof z.ZodError) {
       return jsonError(error.issues[0]?.message ?? "Invalid setup payload", 400);
