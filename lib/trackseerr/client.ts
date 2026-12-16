@@ -4,10 +4,10 @@ import { getCoverFallbackImages } from "@/lib/metadata/covers";
 
 export type TrackseerrRequestRow = {
   /** Trackseerr request id (UUID string against the real API) */
-  id: string | number;
+  id: string;
   type: string;
   status: string;
-  albumId?: string | number;
+  albumId?: string;
   albumTitle?: string;
   artistName?: string;
   createdAt: string;
@@ -442,6 +442,14 @@ const normalizeDiscoveryTrack = (value: unknown): TrackseerrDiscoveryAlbumTrack 
   };
 };
 
+export type TrackseerrRequestResult = {
+  success: boolean;
+  requestId?: string;
+  error?: string;
+};
+
+const MAX_BATCH_ITEMS = 50;
+
 export class TrackseerrClient {
   private static readonly libraryCacheTtlMs = 5 * 60_000;
   private static readonly libraryCacheStaleMs = 30 * 60_000;
@@ -781,18 +789,106 @@ export class TrackseerrClient {
     );
   }
 
-  async createRequest(
-    type: "track" | "album" | "discography",
-    ids: Array<string | number>,
-    userId: number
-  ): Promise<{ success: boolean; requestId?: string | number; error?: string }> {
+  // Submission payloads follow the real API: single requests take an
+  // item_type body, discographies are batches of the artist's album entries.
+  async createAlbumRequest(input: {
+    title: string;
+    artistName: string;
+    albumTitle?: string;
+    foreignId?: string;
+    coverUrl?: string;
+    releaseDate?: string;
+  }): Promise<TrackseerrRequestResult> {
     try {
-      // Trackseerr request ids are UUID strings against the real API.
-      const response = await this.request<{ success: boolean; requestId?: string | number }>("/api/requests", {
+      const response = await this.request<{ id?: string; requestId?: string }>("/api/requests", {
         method: "POST",
-        body: JSON.stringify({ type, ids, userId }),
+        body: JSON.stringify({
+          item_type: "album",
+          title: input.title,
+          artist: input.artistName,
+          album: input.albumTitle ?? input.title,
+          foreign_id: input.foreignId,
+          cover_url: input.coverUrl,
+          release_date: input.releaseDate
+        })
       });
-      return { success: true, requestId: response.requestId };
+      const requestId = response.id ?? response.requestId;
+      return requestId
+        ? { success: true, requestId }
+        : { success: false, error: "Trackseerr did not return a request id." };
+    } catch (error) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  }
+
+  async createTrackRequest(input: {
+    title: string;
+    artistName: string;
+    albumTitle?: string;
+    foreignId?: string;
+  }): Promise<TrackseerrRequestResult> {
+    try {
+      const response = await this.request<{ id?: string; requestId?: string }>("/api/requests", {
+        method: "POST",
+        body: JSON.stringify({
+          item_type: "track",
+          title: input.title,
+          artist: input.artistName,
+          album: input.albumTitle,
+          foreign_id: input.foreignId
+        })
+      });
+      const requestId = response.id ?? response.requestId;
+      return requestId
+        ? { success: true, requestId }
+        : { success: false, error: "Trackseerr did not return a request id." };
+    } catch (error) {
+      const err = error as Error;
+      return { success: false, error: err.message };
+    }
+  }
+
+  async createDiscographyRequest(input: {
+    artistName: string;
+    artistDiscoveryId?: string;
+  }): Promise<TrackseerrRequestResult> {
+    try {
+      let discoveryId = input.artistDiscoveryId;
+      if (!discoveryId) {
+        const [artist] = await this.searchArtists(input.artistName);
+        discoveryId = artist?.foreignArtistId;
+      }
+      if (!discoveryId) {
+        return { success: false, error: `Artist "${input.artistName}" was not found in Trackseerr.` };
+      }
+
+      const detail = await this.getDiscoveryArtist(discoveryId);
+      if (!detail || detail.albums.length === 0) {
+        return { success: false, error: `No albums found for artist "${input.artistName}".` };
+      }
+
+      // Discographies are batches of the artist's album entries (max 50/batch).
+      const entries = detail.albums.slice(0, MAX_BATCH_ITEMS).map((item) => ({
+        item_type: "album",
+        title: item.title,
+        artist: input.artistName,
+        album: item.title,
+        foreign_id: item.albumDiscoveryId ?? item.id,
+        cover_url: item.coverUrl,
+        release_date: item.releaseDate
+      }));
+      const response = await this.request<{
+        created?: Array<{ id?: string; requestId?: string }>;
+        count?: number;
+      }>("/api/requests/batch", {
+        method: "POST",
+        body: JSON.stringify({ kind: "discography", artist: input.artistName, requests: entries })
+      });
+      const requestId = response.created?.[0]?.id;
+      return requestId
+        ? { success: true, requestId }
+        : { success: false, error: "Trackseerr did not return a created request id." };
     } catch (error) {
       const err = error as Error;
       return { success: false, error: err.message };

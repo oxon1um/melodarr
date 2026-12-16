@@ -83,10 +83,10 @@ model Request {
     lidarrAlbumId    Int?
     lidarrResponse   Json?
     provider         RequestProvider @default(LIDARR)
-    trackseerrRequestId Int?
+    trackseerrRequestId String?
     trackseerrUserId  Int?
-    trackseerrArtistId Int?
-    trackseerrAlbumId  Int?
+    trackseerrArtistId String?
+    trackseerrAlbumId  String?
     failureReason    String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt

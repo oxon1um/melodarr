@@ -157,7 +157,6 @@ const submitTrackseerrRequest = async (
       ? await submitTrackseerrArtistRequest({
           artistName: input.artistName,
           foreignArtistId: input.foreignArtistId,
-          userId: resolution.trackseerrUserId,
           client
         })
       : await submitTrackseerrAlbumRequest({
@@ -165,28 +164,19 @@ const submitTrackseerrRequest = async (
           albumTitle: (input as CreateAlbumRequestInput).albumTitle,
           foreignArtistId: input.foreignArtistId,
           foreignAlbumId: (input as CreateAlbumRequestInput).foreignAlbumId,
-          userId: resolution.trackseerrUserId,
           client
         });
-
-  // TODO(request-schema): Trackseerr ids are UUID strings against the real API,
-  // but the Request columns are still Int. Non-numeric ids are stored as null
-  // until the schema migrates to String; sync and cancel then skip the request
-  // via the existing null handling instead of failing the submission.
-  const toStoredTrackseerrId = (value: string | number | null | undefined): number | null =>
-    typeof value === "number" ? value : null;
 
   return prisma.request.update({
     where: { id: requestId },
     data: {
       status: RequestStatus.SUBMITTED,
       provider: RequestProvider.TRACKSEERR,
-      trackseerrRequestId: toStoredTrackseerrId(submission.trackseerrRequestId),
+      trackseerrRequestId: submission.trackseerrRequestId,
       trackseerrUserId: resolution.trackseerrUserId,
-      trackseerrArtistId: toStoredTrackseerrId(submission.trackseerrArtistId ?? null),
-      trackseerrAlbumId: toStoredTrackseerrId(
-        "trackseerrAlbumId" in submission ? submission.trackseerrAlbumId : null
-      ),
+      trackseerrArtistId: submission.trackseerrArtistId ?? null,
+      trackseerrAlbumId:
+        "trackseerrAlbumId" in submission ? (submission.trackseerrAlbumId ?? null) : null,
       failureReason: null
     }
   });
@@ -404,7 +394,7 @@ export const syncTrackseerrRequests = async () => {
   });
 
   const trackedWithRemoteId = tracked.filter(
-    (request): request is typeof request & { trackseerrRequestId: number } =>
+    (request): request is typeof request & { trackseerrRequestId: string } =>
       request.trackseerrRequestId !== null
   );
   if (trackedWithRemoteId.length === 0) {

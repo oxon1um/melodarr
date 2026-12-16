@@ -31,13 +31,13 @@ vi.mock("@/lib/trackseerr/client", () => ({
   TrackseerrClient
 }));
 
-const tracked = (id: string, status: RequestStatus, trackseerrRequestId: number | null) => ({
+const tracked = (id: string, status: RequestStatus, trackseerrRequestId: string | null) => ({
   id,
   status,
   trackseerrRequestId
 });
 
-const remote = (id: number, status: string) => ({
+const remote = (id: string, status: string) => ({
   id,
   type: "album",
   status,
@@ -58,14 +58,14 @@ describe("syncTrackseerrRequests", () => {
 
   it("maps completed, failed, and cancelled Trackseerr statuses", async () => {
     prismaRequest.findMany.mockResolvedValue([
-      tracked("request-1", RequestStatus.SUBMITTED, 101),
-      tracked("request-2", RequestStatus.APPROVED, 102),
-      tracked("request-3", RequestStatus.PENDING, 103)
+      tracked("request-1", RequestStatus.SUBMITTED, "101"),
+      tracked("request-2", RequestStatus.APPROVED, "102"),
+      tracked("request-3", RequestStatus.PENDING, "103")
     ]);
     getRequests.mockResolvedValue([
-      remote(101, "completed"),
-      remote(102, "failed_processing"),
-      remote(103, "cancelled")
+      remote("101", "completed"),
+      remote("102", "failed_processing"),
+      remote("103", "cancelled")
     ]);
 
     const { syncTrackseerrRequests } = await import("@/lib/requests/service");
@@ -108,10 +108,10 @@ describe("syncTrackseerrRequests", () => {
 
   it("ignores unknown Trackseerr statuses", async () => {
     prismaRequest.findMany.mockResolvedValue([
-      tracked("request-1", RequestStatus.SUBMITTED, 201),
-      tracked("request-2", RequestStatus.APPROVED, 202)
+      tracked("request-1", RequestStatus.SUBMITTED, "201"),
+      tracked("request-2", RequestStatus.APPROVED, "202")
     ]);
-    getRequests.mockResolvedValue([remote(201, "weird_status"), remote(202, "???")]);
+    getRequests.mockResolvedValue([remote("201", "weird_status"), remote("202", "???")]);
 
     const { syncTrackseerrRequests } = await import("@/lib/requests/service");
     const result = await syncTrackseerrRequests();
@@ -135,7 +135,7 @@ describe("syncTrackseerrRequests", () => {
   });
 
   it("returns [] when Trackseerr is not configured", async () => {
-    prismaRequest.findMany.mockResolvedValue([tracked("request-1", RequestStatus.SUBMITTED, 301)]);
+    prismaRequest.findMany.mockResolvedValue([tracked("request-1", RequestStatus.SUBMITTED, "301")]);
 
     const { syncTrackseerrRequests } = await import("@/lib/requests/service");
 
@@ -150,10 +150,10 @@ describe("syncTrackseerrRequests", () => {
 
   it("updates only rows whose current status still matches", async () => {
     prismaRequest.findMany.mockResolvedValue([
-      tracked("request-1", RequestStatus.SUBMITTED, 401),
-      tracked("request-2", RequestStatus.APPROVED, 402)
+      tracked("request-1", RequestStatus.SUBMITTED, "401"),
+      tracked("request-2", RequestStatus.APPROVED, "402")
     ]);
-    getRequests.mockResolvedValue([remote(401, "completed"), remote(402, "failed")]);
+    getRequests.mockResolvedValue([remote("401", "completed"), remote("402", "failed")]);
     prismaRequest.updateMany.mockImplementation(async ({ where }: { where: { id: string } }) => ({
       count: where.id === "request-1" ? 1 : 0
     }));

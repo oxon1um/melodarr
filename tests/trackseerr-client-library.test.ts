@@ -267,3 +267,126 @@ describe("TrackseerrClient library normalization", () => {
     expect(trackseerrAlbumIsReady({})).toBe(true);
   });
 });
+
+describe("TrackseerrClient request submission", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  const bodyOf = (callIndex: number): Record<string, unknown> => {
+    const init = fetchMock.mock.calls[callIndex]?.[1] as RequestInit;
+    return JSON.parse(init.body as string);
+  };
+
+  it("submits an album request with the documented payload", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: "req-uuid-1", status: "pending" }));
+
+    const result = await client.createAlbumRequest({
+      title: "The Joshua Tree",
+      artistName: "U2",
+      albumTitle: "The Joshua Tree",
+      foreignId: "album-mbid-1"
+    });
+
+    expect(result).toEqual({ success: true, requestId: "req-uuid-1" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://trackseerr:5250/api/requests",
+      expect.objectContaining({ method: "POST" })
+    );
+    expect(bodyOf(0)).toEqual({
+      item_type: "album",
+      title: "The Joshua Tree",
+      artist: "U2",
+      album: "The Joshua Tree",
+      foreign_id: "album-mbid-1"
+    });
+  });
+
+  it("submits a discography as a batch of the artist's albums", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: "deezer:artist:163",
+          name: "U2",
+          albums: [
+            {
+              id: "deezer:album:1",
+              item_type: "album",
+              title: "War",
+              artist: "U2",
+              album_discovery_id: "deezer:album:1",
+              status: "none",
+              release_date: "1983-02-28"
+            },
+            {
+              id: "deezer:album:2",
+              item_type: "album",
+              title: "Boy",
+              artist: "U2",
+              album_discovery_id: "deezer:album:2",
+              status: "available"
+            }
+          ],
+          singles_eps: [],
+          compilations: []
+        })
+      )
+      .mockResolvedValueOnce(jsonResponse({ created: [{ id: "req-uuid-2" }], count: 2 }));
+
+    const result = await client.createDiscographyRequest({
+      artistName: "U2",
+      artistDiscoveryId: "deezer:artist:163"
+    });
+
+    expect(result).toEqual({ success: true, requestId: "req-uuid-2" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const body = bodyOf(1);
+    const requests = body.requests as Array<Record<string, unknown>>;
+    expect(body.kind).toBe("discography");
+    expect(body.artist).toBe("U2");
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toEqual({
+      item_type: "album",
+      title: "War",
+      artist: "U2",
+      album: "War",
+      foreign_id: "deezer:album:1",
+      release_date: "1983-02-28"
+    });
+  });
+
+  it("falls back to search when no discovery id is given", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        jsonResponse({
+          items: [
+            {
+              id: "deezer:artist:163",
+              item_type: "artist",
+              title: "U2",
+              artist: "U2",
+              artist_discovery_id: "deezer:artist:163"
+            }
+          ]
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ id: "deezer:artist:163", name: "U2", albums: [], singles_eps: [], compilations: [] })
+      );
+
+    const result = await client.createDiscographyRequest({ artistName: "U2" });
+
+    expect(result).toEqual({ success: false, error: 'No albums found for artist "U2".' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports failure when the artist cannot be found", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ items: [] }));
+
+    const result = await client.createDiscographyRequest({ artistName: "Nobody" });
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBe('Artist "Nobody" was not found in Trackseerr.');
+  });
+});

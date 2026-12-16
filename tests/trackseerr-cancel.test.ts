@@ -30,7 +30,7 @@ const trackseerrRequest = {
   provider: RequestProvider.TRACKSEERR,
   requestType: RequestType.ALBUM,
   status: RequestStatus.SUBMITTED,
-  trackseerrRequestId: 123,
+  trackseerrRequestId: "123",
   artistName: "Doom",
   albumTitle: "Album",
   foreignArtistId: "artist-1",
@@ -63,7 +63,7 @@ describe("TrackseerrClient.cancelRequest", () => {
     );
 
     const client = new TrackseerrClient("http://trackseerr:5250", "test-feed-token");
-    await expect(client.cancelRequest(123)).resolves.toEqual({ success: true });
+    await expect(client.cancelRequest("123")).resolves.toEqual({ success: true });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
@@ -86,7 +86,7 @@ describe("TrackseerrClient.cancelRequest", () => {
     );
 
     const client = new TrackseerrClient("http://trackseerr:5250", "test-feed-token");
-    await expect(client.cancelRequest(123)).resolves.toEqual({
+    await expect(client.cancelRequest("123")).resolves.toEqual({
       success: false,
       error: expect.stringContaining("Trackseerr API error (404)")
     });
@@ -96,7 +96,7 @@ describe("TrackseerrClient.cancelRequest", () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
 
     const client = new TrackseerrClient("http://trackseerr:5250", "test-feed-token");
-    await expect(client.cancelRequest(123)).resolves.toEqual({
+    await expect(client.cancelRequest("123")).resolves.toEqual({
       success: false,
       error: "fetch failed"
     });
@@ -175,7 +175,7 @@ describe("cancelTrackseerrRequest", () => {
 
     const result = await cancelTrackseerrRequest("request-1");
 
-    expect(cancelRequest).toHaveBeenCalledWith(123);
+    expect(cancelRequest).toHaveBeenCalledWith("123");
     expect(prismaRequest.update).toHaveBeenCalledWith({
       where: { id: "request-1" },
       data: {
