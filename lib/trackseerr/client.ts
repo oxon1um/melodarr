@@ -139,7 +139,21 @@ export type TrackseerrDiscoveryItem = {
   albumDiscoveryId?: string;
   recordType?: string;
   trackCount?: number;
-};
+  /** MBID of the discovery item (artist/album/track) when the provider supplies one. */
+  mbid?: string;
+  /** Provider foreign artist id, when the discovery payload exposes one. */
+  foreignArtistId?: string;
+  /** Provider foreign album id, when the discovery payload exposes one. */
+  foreignAlbumId?: string;
+  /** Provider foreign track id, when the discovery payload exposes one. */
+  foreignSongId?: string;
+  /** Item description/annotation, when supplied. */
+  overview?: string;
+  /** Duration in seconds (for track items). */
+  duration?: number;
+  /** Track position (for track items). */
+  trackNumber?: number;
+  };
 
 export type TrackseerrDiscoveryAlbumTrack = TrackseerrDiscoveryItem & {
   trackNumber?: number;
@@ -412,23 +426,35 @@ const normalizeDiscoveryItem = (value: unknown): TrackseerrDiscoveryItem => {
   const row = asRecord(value) ?? {};
   return {
     id: pickString(row, "id") ?? "",
-    itemType: pickString(row, "item_type"),
-    title: pickString(row, "title") ?? "",
-    artist: pickString(row, "artist"),
-    album: pickString(row, "album"),
-    coverUrl: pickString(row, "cover_url"),
-    previewUrl: pickString(row, "preview_url"),
-    releaseDate: pickString(row, "release_date"),
+    itemType: pickString(row, "item_type", "itemType"),
+    title: pickString(row, "title", "name") ?? "",
+    artist: pickString(row, "artist", "artist_name", "artistName"),
+    album: pickString(row, "album", "album_title", "albumTitle"),
+    coverUrl: pickString(row, "cover_url", "coverUrl"),
+    previewUrl: pickString(row, "preview_url", "previewUrl"),
+    releaseDate: pickString(row, "release_date", "releaseDate"),
     status: pickString(row, "status"),
     quality: pickString(row, "quality"),
-    requestId: pickString(row, "request_id"),
-    requestStatus: pickString(row, "request_status"),
-    libraryArtistId: pickString(row, "library_artist_id"),
-    libraryAlbumId: pickString(row, "library_album_id"),
-    artistDiscoveryId: pickString(row, "artist_discovery_id"),
-    albumDiscoveryId: pickString(row, "album_discovery_id"),
-    recordType: pickString(row, "record_type"),
-    trackCount: pickNumber(row, "track_count")
+    requestId: pickString(row, "request_id", "requestId"),
+    requestStatus: pickString(row, "request_status", "requestStatus"),
+    libraryArtistId: pickString(row, "library_artist_id", "libraryArtistId"),
+    libraryAlbumId: pickString(row, "library_album_id", "libraryAlbumId"),
+    artistDiscoveryId: pickString(row, "artist_discovery_id", "artistDiscoveryId"),
+    albumDiscoveryId: pickString(row, "album_discovery_id", "albumDiscoveryId"),
+    recordType: pickString(row, "record_type", "recordType"),
+    trackCount: pickNumber(row, "track_count", "trackCount"),
+    mbid: pickString(row, "mbid", "mb_id"),
+    foreignArtistId: pickString(row, "foreign_artist_id", "foreignArtistId"),
+    foreignAlbumId: pickString(row, "foreign_album_id", "foreignAlbumId"),
+    foreignSongId: pickString(
+      row,
+      "foreign_track_id",
+      "foreignSongId",
+      "foreign_song_id"
+    ),
+    overview: pickString(row, "overview"),
+    duration: pickNumber(row, "duration_seconds", "durationSeconds", "duration"),
+    trackNumber: pickNumber(row, "track_number", "trackNumber")
   };
 };
 
@@ -619,23 +645,78 @@ export class TrackseerrClient {
 
   // Trackseerr has no /api/search/* endpoints; discovery search (iTunes/Deezer
   // backed, annotated with library status) is the real search surface.
+  async getDiscoverySearch(
+    q: string,
+    type: "artist" | "album" | "track" | "single" | "all" = "all",
+    limit = 25
+  ): Promise<TrackseerrDiscoveryItem[]> {
+    // Trackseerr only accepts limits in 1-50; clamp instead of sending a 400.
+    const limitValue = Math.min(Math.max(limit, 1), 50);
+    const data = await this.request<{ items?: unknown[] }>(
+      `/api/discovery/search?q=${encodeURIComponent(q)}&type=${type}&limit=${limitValue}`
+    );
+    const items = Array.isArray(data?.items) ? data.items : [];
+    return items.map((item) => normalizeDiscoveryItem(item));
+  }
+
   async searchArtists(term: string): Promise<TrackseerrArtistSearchResult[]> {
     const items = await this.getDiscoverySearch(term, "artist");
-    return items
-      .filter((item) => (item.itemType ?? "artist") === "artist")
+    const sorted = [...items]
+      .filter((item) => (normalizeText(item.itemType) ?? "artist") === "artist")
       .map((item) => ({
-        artistName: item.artist ?? item.title,
-        foreignArtistId: item.artistDiscoveryId ?? item.id,
+        artistName: item.artist ?? item.title ?? "",
+        foreignArtistId:
+          item.mbid ?? item.foreignArtistId ?? item.artistDiscoveryId ?? item.id,
+        mbid: item.mbid,
+        overview: item.overview,
         status: item.status,
         images: coverImage(item.coverUrl)
-      }));
+      }))
+      .sort((left, right) => {
+        const leftName = normalizeText(left.artistName);
+        const rightName = normalizeText(right.artistName);
+        const leftExact = leftName === normalizeText(term) ? 1 : 0;
+        const rightExact = rightName === normalizeText(term) ? 1 : 0;
+        if (leftExact !== rightExact) {
+          return rightExact - leftExact;
+        }
+
+        const leftPrefix = leftName?.startsWith(normalizeText(term) ?? "") ? 1 : 0;
+        const rightPrefix = rightName?.startsWith(normalizeText(term) ?? "") ? 1 : 0;
+        if (leftPrefix !== rightPrefix) {
+          return rightPrefix - leftPrefix;
+        }
+
+        return (left.artistName ?? "").localeCompare(right.artistName ?? "");
+      });
+
+    return sorted.map((artist) => this.withTransformedImages(artist));
   }
 
   async searchAlbums(term: string): Promise<TrackseerrAlbumSearchResult[]> {
     const items = await this.getDiscoverySearch(term, "album");
-    return items
-      .filter((item) => (item.itemType ?? "album") === "album")
-      .map((item) => this.toAlbumSearchResult(item, "album"));
+    const sorted = [...items]
+      .filter((item) => (normalizeText(item.itemType) ?? "album") === "album")
+      .map((item) => this.toAlbumSearchResult(item, "album"))
+      .sort((left, right) => {
+        const leftTitle = normalizeText(left.title);
+        const rightTitle = normalizeText(right.title);
+        const leftExact = leftTitle === normalizeText(term) ? 1 : 0;
+        const rightExact = rightTitle === normalizeText(term) ? 1 : 0;
+        if (leftExact !== rightExact) {
+          return rightExact - leftExact;
+        }
+
+        const leftPrefix = leftTitle?.startsWith(normalizeText(term) ?? "") ? 1 : 0;
+        const rightPrefix = rightTitle?.startsWith(normalizeText(term) ?? "") ? 1 : 0;
+        if (leftPrefix !== rightPrefix) {
+          return rightPrefix - leftPrefix;
+        }
+
+        return (left.title ?? "").localeCompare(right.title ?? "");
+      });
+
+    return sorted.map((album) => this.withTransformedImages(album));
   }
 
   async searchSingles(term: string): Promise<TrackseerrAlbumSearchResult[]> {
@@ -648,29 +729,57 @@ export class TrackseerrClient {
     releaseGroup: "album" | "single"
   ): TrackseerrAlbumSearchResult {
     return {
-      title: item.title,
-      artistName: item.artist ?? "Unknown artist",
-      foreignAlbumId: item.albumDiscoveryId ?? item.id,
-      foreignArtistId: item.artistDiscoveryId,
-      releaseGroup: item.recordType === "single" ? "single" : releaseGroup,
+      title: item.title ?? "",
+      artistName: item.artist ?? "",
+      foreignAlbumId:
+        item.mbid ?? item.foreignAlbumId ?? item.albumDiscoveryId ?? item.id,
+      foreignArtistId: item.foreignArtistId ?? item.artistDiscoveryId,
+      type: item.recordType,
+      releaseGroup:
+        normalizeReleaseGroup(item.recordType) === "single" ? "single" : releaseGroup,
       releaseDate: item.releaseDate,
+      overview: item.overview,
       status: item.status,
       libraryAlbumId: item.libraryAlbumId,
       images: coverImage(item.coverUrl)
     };
   }
 
-  async getDiscoverySearch(
-    q: string,
-    type: "artist" | "album" | "single" | "all" = "all",
-    limit = 25
-  ): Promise<TrackseerrDiscoveryItem[]> {
-    const encoded = encodeURIComponent(q);
-    const data = await this.request<{ items?: unknown[] }>(
-      `/api/discovery/search?q=${encoded}&type=${type}&limit=${limit}`
-    );
-    return (data.items ?? []).map(normalizeDiscoveryItem);
-  }
+  async searchTracks(term: string): Promise<TrackseerrSongSearchResult[]> {
+    const items = await this.getDiscoverySearch(term, "track");
+    const sorted = [...items]
+      .filter((item) => (normalizeText(item.itemType) ?? "track") === "track")
+      .map((item) => ({
+        title: item.title ?? "",
+        artistName: item.artist ?? "",
+        albumTitle: item.album,
+        foreignAlbumId: item.foreignAlbumId ?? item.albumDiscoveryId,
+        foreignSongId: item.mbid ?? item.foreignSongId ?? item.id,
+        foreignArtistId: item.foreignArtistId ?? item.artistDiscoveryId,
+        duration: item.duration,
+        trackNumber: item.trackNumber,
+        images: coverImage(item.coverUrl)
+      }))
+      .sort((left, right) => {
+        const leftTitle = normalizeText(left.title);
+        const rightTitle = normalizeText(right.title);
+        const leftExact = leftTitle === normalizeText(term) ? 1 : 0;
+        const rightExact = rightTitle === normalizeText(term) ? 1 : 0;
+        if (leftExact !== rightExact) {
+          return rightExact - leftExact;
+        }
+
+        const leftPrefix = leftTitle?.startsWith(normalizeText(term) ?? "") ? 1 : 0;
+        const rightPrefix = rightTitle?.startsWith(normalizeText(term) ?? "") ? 1 : 0;
+        if (leftPrefix !== rightPrefix) {
+          return rightPrefix - leftPrefix;
+        }
+
+        return (left.title ?? "").localeCompare(right.title ?? "");
+      });
+
+    return sorted.map((track) => this.withTransformedImages(track));
+    }
 
   async getDiscoveryArtist(artistId: string): Promise<TrackseerrDiscoveryArtistDetail | null> {
     let data: Record<string, unknown> | null;
