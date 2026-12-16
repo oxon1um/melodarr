@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { withOptimizedImageUrlsForMany } from "@/lib/images";
 import type { ImageAsset } from "@/lib/image-selection";
 import { LidarrClient } from "@/lib/lidarr/client";
+import { TrackseerrClient, trackseerrAlbumIsReady } from "@/lib/trackseerr/client";
+import type { TrackseerrAlbum, TrackseerrArtist } from "@/lib/trackseerr/client";
 import { syncSubmittedAlbumRequestsIfStale } from "@/lib/requests/service";
 import { getRuntimeConfig } from "@/lib/settings/store";
 
@@ -16,7 +18,8 @@ const FRESH_PICKS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const FRESH_THIS_WEEK_LIMIT = 10;
 
 export type DiscoverHomeRelease = {
-  id: number;
+  /** Lidarr album id (number) or Trackseerr library album id (UUID string) */
+  id: number | string;
   title: string;
   artistName: string;
   foreignArtistId?: string;
@@ -116,7 +119,7 @@ const toHomeRelease = (album: LibraryAlbum, addedAt = album.added): DiscoverHome
   images: album.images
 });
 
-const compareByImportedDesc = (left: FreshPickEntry, right: FreshPickEntry): number => {
+const compareByImportedDesc = (left: { importedAt: string }, right: { importedAt: string }): number => {
   const leftTimestamp = parseTimestamp(left.importedAt) ?? 0;
   const rightTimestamp = parseTimestamp(right.importedAt) ?? 0;
   return rightTimestamp - leftTimestamp;
@@ -218,8 +221,91 @@ const getLibrarySummary = async (lidarr: LidarrClient): Promise<DiscoverLibraryS
   };
 };
 
+const toTrackseerrHomeRelease = (
+  album: TrackseerrAlbum,
+  artistById: Map<string, TrackseerrArtist>,
+  addedAt?: string
+): DiscoverHomeRelease => {
+  const artist = album.artistId ? artistById.get(album.artistId) : undefined;
+  return {
+    id: album.id,
+    title: album.title,
+    artistName: album.artist?.artistName ?? album.artistName ?? "Unknown artist",
+    foreignArtistId: artist?.discoveryId ?? artist?.foreignArtistId ?? artist?.mbid,
+    foreignAlbumId: album.foreignAlbumId ?? album.mbReleaseGroupId,
+    releaseGroup: toReleaseGroup(album.albumType),
+    releaseDate: album.releaseDate,
+    addedAt,
+    images: album.images
+  };
+};
+
+const getTrackseerrLibrarySummary = async (
+  trackseerr: TrackseerrClient
+): Promise<DiscoverLibrarySummary> => {
+  const [libraryAlbums, libraryArtists] = await Promise.all([
+    trackseerr.getAllAlbums(),
+    trackseerr.getAllArtists()
+  ]);
+  if (libraryAlbums.length === 0) {
+    return {
+      freshPickCount: 0,
+      readyToPlayCount: 0,
+      freshThisWeek: [],
+      libraryStatus: "connected"
+    };
+  }
+
+  const artistById = new Map(libraryArtists.map((artist) => [artist.id, artist]));
+  const readyAlbums = libraryAlbums.filter(trackseerrAlbumIsReady);
+  const freshPicks = readyAlbums
+    .filter((album) => isFreshPick(album.added))
+    .map((album) => ({ album, importedAt: album.added ?? "" }))
+    .sort(compareByImportedDesc);
+  const freshThisWeek = freshPicks.slice(0, FRESH_THIS_WEEK_LIMIT);
+
+  return {
+    freshPickCount: freshPicks.length,
+    readyToPlayCount: readyAlbums.length,
+    freshThisWeek: await withOptimizedImageUrlsForMany(
+      freshThisWeek.map(({ album, importedAt }) =>
+        toTrackseerrHomeRelease(album, artistById, importedAt)
+      )
+    ),
+    libraryStatus: "connected"
+  };
+};
+
 export const getDiscoverHomeData = async (): Promise<DiscoverHomeData> => {
   const config = await getRuntimeConfig();
+
+  // Follow the Library Manager switch: Trackseerr drives the home summary when
+  // it is the selected backend, so the page works while Lidarr is offline.
+  if (config.libraryManager === "trackseerr") {
+    if (!config.trackseerrUrl || !config.feedToken) {
+      return {
+        ...emptyDiscoverHomeData,
+        queuedRequestCount: await getQueuedRequestCount()
+      };
+    }
+
+    try {
+      const trackseerr = new TrackseerrClient(config.trackseerrUrl, config.feedToken);
+      // healthCheck throws when Trackseerr is unreachable.
+      await trackseerr.healthCheck();
+
+      const librarySummary = await getTrackseerrLibrarySummary(trackseerr);
+      const queuedRequestCount = await getQueuedRequestCount();
+
+      return {
+        ...librarySummary,
+        queuedRequestCount
+      };
+    } catch {
+      return getUnavailableDiscoverHomeData(await getQueuedRequestCount());
+    }
+  }
+
   if (!config.lidarrUrl || !config.lidarrApiKey) {
     return {
       ...emptyDiscoverHomeData,

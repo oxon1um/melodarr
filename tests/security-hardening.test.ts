@@ -114,6 +114,10 @@ describe("foreign id validation", () => {
     expect(isValidForeignId("a2b3c4d5-1234-5678-9abc-def012345678")).toBe(true);
   });
 
+  it("accepts provider-scoped discovery ids", () => {
+    expect(isValidForeignId("deezer:album:161962")).toBe(true);
+  });
+
   it("rejects path traversal and separators", () => {
     expect(isValidForeignId("../../etc/passwd")).toBe(false);
     expect(isValidForeignId("abc/def")).toBe(false);

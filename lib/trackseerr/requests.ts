@@ -1,14 +1,16 @@
 import type { TrackseerrClient } from "./client";
 
+// Trackseerr library and request ids are UUID strings against the real API;
+// they stay string-typed here and are bridged at the persistence boundary.
 export type TrackseerrArtistSubmission = {
-  trackseerrRequestId: number;
-  trackseerrArtistId: number;
+  trackseerrRequestId: string | number;
+  trackseerrArtistId: string | number;
 };
 
 export type TrackseerrAlbumSubmission = {
-  trackseerrRequestId: number;
-  trackseerrArtistId?: number;
-  trackseerrAlbumId: number;
+  trackseerrRequestId: string | number;
+  trackseerrArtistId?: string | number;
+  trackseerrAlbumId: string | number;
 };
 
 const pickArtist = async (

@@ -169,15 +169,24 @@ const submitTrackseerrRequest = async (
           client
         });
 
+  // TODO(request-schema): Trackseerr ids are UUID strings against the real API,
+  // but the Request columns are still Int. Non-numeric ids are stored as null
+  // until the schema migrates to String; sync and cancel then skip the request
+  // via the existing null handling instead of failing the submission.
+  const toStoredTrackseerrId = (value: string | number | null | undefined): number | null =>
+    typeof value === "number" ? value : null;
+
   return prisma.request.update({
     where: { id: requestId },
     data: {
       status: RequestStatus.SUBMITTED,
       provider: RequestProvider.TRACKSEERR,
-      trackseerrRequestId: submission.trackseerrRequestId,
+      trackseerrRequestId: toStoredTrackseerrId(submission.trackseerrRequestId),
       trackseerrUserId: resolution.trackseerrUserId,
-      trackseerrArtistId: submission.trackseerrArtistId ?? null,
-            trackseerrAlbumId: "trackseerrAlbumId" in submission ? (submission.trackseerrAlbumId ?? null) : null,
+      trackseerrArtistId: toStoredTrackseerrId(submission.trackseerrArtistId ?? null),
+      trackseerrAlbumId: toStoredTrackseerrId(
+        "trackseerrAlbumId" in submission ? submission.trackseerrAlbumId : null
+      ),
       failureReason: null
     }
   });

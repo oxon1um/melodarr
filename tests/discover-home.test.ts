@@ -45,6 +45,30 @@ vi.mock("@/lib/lidarr/client", () => ({
   LidarrClient
 }));
 
+const trackseerrInstance = {
+  healthCheck: vi.fn(),
+  getAllAlbums: vi.fn(),
+  getAllArtists: vi.fn()
+};
+
+const TrackseerrClient = vi.fn(function TrackseerrClientMock() {
+  return trackseerrInstance;
+});
+
+vi.mock("@/lib/trackseerr/client", () => ({
+  TrackseerrClient,
+  trackseerrAlbumIsReady: (album: {
+    statistics?: { trackFileCount?: number; trackCount?: number; totalTrackCount?: number };
+  }) => {
+    const trackFileCount = album.statistics?.trackFileCount;
+    const totalCount = album.statistics?.trackCount ?? album.statistics?.totalTrackCount;
+    if (typeof trackFileCount === "number" && typeof totalCount === "number" && totalCount > 0) {
+      return trackFileCount >= totalCount;
+    }
+    return true;
+  }
+}));
+
 describe("getDiscoverHomeData", () => {
   const configureLidarr = () => {
     getRuntimeConfig.mockResolvedValue({
@@ -232,5 +256,99 @@ describe("getDiscoverHomeData", () => {
       freshThisWeek: [],
       libraryStatus: "unavailable"
     });
+  });
+});
+
+describe("getDiscoverHomeData (trackseerr)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("summarizes the Trackseerr library", async () => {
+    getRuntimeConfig.mockResolvedValue({
+      libraryManager: "trackseerr",
+      trackseerrUrl: "http://trackseerr",
+      feedToken: "feed-token"
+    });
+    trackseerrInstance.healthCheck.mockResolvedValue(undefined);
+    prismaRequest.count.mockResolvedValue(2);
+    const recent = new Date(Date.now() - 60_000).toISOString();
+    const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    trackseerrInstance.getAllAlbums.mockResolvedValue([
+      {
+        id: "alb-1",
+        title: "Fresh Album",
+        artistId: "art-1",
+        artistName: "Fresh Artist",
+        albumType: "album",
+        added: recent,
+        statistics: { trackFileCount: 10, trackCount: 10 }
+      },
+      {
+        id: "alb-2",
+        title: "Old Album",
+        artistId: "art-1",
+        artistName: "Fresh Artist",
+        albumType: "album",
+        added: old,
+        statistics: { trackFileCount: 10, trackCount: 10 }
+      },
+      {
+        id: "alb-3",
+        title: "Partial Album",
+        artistId: "art-2",
+        artistName: "Partial Artist",
+        albumType: "single",
+        added: recent,
+        statistics: { trackFileCount: 3, trackCount: 10 }
+      }
+    ]);
+    trackseerrInstance.getAllArtists.mockResolvedValue([
+      { id: "art-1", artistName: "Fresh Artist", discoveryId: "deezer:artist:1" },
+      { id: "art-2", artistName: "Partial Artist" }
+    ]);
+
+    const { getDiscoverHomeData } = await import("../lib/discover/home");
+    const data = await getDiscoverHomeData();
+
+    expect(data.libraryStatus).toBe("connected");
+    expect(data.readyToPlayCount).toBe(2);
+    expect(data.freshPickCount).toBe(1);
+    expect(data.queuedRequestCount).toBe(2);
+    expect(data.freshThisWeek).toHaveLength(1);
+    expect(data.freshThisWeek[0]).toMatchObject({
+      id: "alb-1",
+      title: "Fresh Album",
+      artistName: "Fresh Artist",
+      foreignArtistId: "deezer:artist:1",
+      releaseGroup: "album"
+    });
+  });
+
+  it("reports unavailable when Trackseerr is unreachable", async () => {
+    getRuntimeConfig.mockResolvedValue({
+      libraryManager: "trackseerr",
+      trackseerrUrl: "http://trackseerr",
+      feedToken: "feed-token"
+    });
+    trackseerrInstance.healthCheck.mockRejectedValue(new Error("connect ECONNREFUSED"));
+    prismaRequest.count.mockResolvedValue(0);
+
+    const { getDiscoverHomeData } = await import("../lib/discover/home");
+    const data = await getDiscoverHomeData();
+
+    expect(data.libraryStatus).toBe("unavailable");
+    expect(data.freshThisWeek).toEqual([]);
+  });
+
+  it("reports not_configured when the switch lacks Trackseerr credentials", async () => {
+    getRuntimeConfig.mockResolvedValue({ libraryManager: "trackseerr" });
+    prismaRequest.count.mockResolvedValue(0);
+
+    const { getDiscoverHomeData } = await import("../lib/discover/home");
+    const data = await getDiscoverHomeData();
+
+    expect(data.libraryStatus).toBe("not_configured");
+    expect(TrackseerrClient).not.toHaveBeenCalled();
   });
 });

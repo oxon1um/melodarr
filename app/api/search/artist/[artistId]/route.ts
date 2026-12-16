@@ -8,6 +8,13 @@ import { normalizeText } from "@/lib/search/text";
 const ARTIST_DETAILS_ERROR_MESSAGE = "Artist details are unavailable. Check the server logs for details.";
 import { withOptimizedImageUrls, withOptimizedImageUrlsForMany } from "@/lib/images";
 import { LidarrClient } from "@/lib/lidarr/client";
+import {
+  TrackseerrClient,
+  trackseerrAlbumIsReady,
+  trackseerrItemHasFiles,
+  trackseerrItemIsTracked
+} from "@/lib/trackseerr/client";
+import type { TrackseerrAlbum, TrackseerrDiscoveryItem } from "@/lib/trackseerr/client";
 import { enforceSearchRateLimit } from "@/lib/search/rate-limit";
 import { getRuntimeConfig } from "@/lib/settings/store";
 
@@ -25,6 +32,80 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ arti
     }
 
     const config = await getRuntimeConfig();
+
+    // Follow the Library Manager switch: Trackseerr artist details come from
+    // the discovery provider, with a library fallback for library-only artists.
+    if (config.libraryManager === "trackseerr" && config.trackseerrUrl && config.feedToken) {
+      const trackseerr = new TrackseerrClient(config.trackseerrUrl, config.feedToken);
+
+      const detail = await trackseerr.getDiscoveryArtist(artistId);
+      if (detail) {
+        const toRelease = (item: TrackseerrDiscoveryItem) => ({
+          title: item.title,
+          artistName: detail.name,
+          foreignAlbumId: item.albumDiscoveryId ?? item.id,
+          foreignArtistId: artistId,
+          releaseGroup: (item.recordType === "single" ? "single" : "album") as "album" | "single",
+          releaseDate: item.releaseDate,
+          images: item.coverUrl ? [{ coverType: "cover", url: item.coverUrl }] : undefined,
+          isTracked: trackseerrItemIsTracked(item.status),
+          hasFiles: trackseerrItemHasFiles(item.status)
+        });
+        const albums = detail.albums.map(toRelease);
+        const singles = [...detail.singlesEps, ...detail.compilations].map(toRelease);
+        const releases = [...albums, ...singles];
+
+        return jsonOk({
+          artist: await withOptimizedImageUrls({
+            artistName: detail.name,
+            foreignArtistId: artistId,
+            images: detail.imageUrl ? [{ coverType: "poster", url: detail.imageUrl }] : undefined
+          }),
+          albums: await withOptimizedImageUrlsForMany(albums),
+          singles: await withOptimizedImageUrlsForMany(singles),
+          trackedCount: releases.filter((release) => release.isTracked).length,
+          availableCount: releases.filter((release) => release.hasFiles).length
+        });
+      }
+
+      // Library fallback: the id may be a library artist identifier
+      // (foreign artist id, MBID, discovery id or internal id).
+      const libraryArtist = await trackseerr.getArtistByForeignId(artistId);
+      if (libraryArtist) {
+        const libraryAlbums = (await trackseerr.getAllAlbums()).filter(
+          (album) => album.artistId === libraryArtist.id
+        );
+        const toRelease = (album: TrackseerrAlbum) => ({
+          title: album.title,
+          artistName: libraryArtist.artistName,
+          foreignAlbumId: album.foreignAlbumId ?? album.mbReleaseGroupId,
+          foreignArtistId: artistId,
+          releaseGroup: (album.albumType === "single" ? "single" : "album") as "album" | "single",
+          releaseDate: album.releaseDate,
+          images: album.images,
+          isTracked: album.monitored === true,
+          hasFiles: trackseerrAlbumIsReady(album)
+        });
+        const albums = libraryAlbums.filter((album) => album.albumType !== "single").map(toRelease);
+        const singles = libraryAlbums.filter((album) => album.albumType === "single").map(toRelease);
+
+        return jsonOk({
+          artist: await withOptimizedImageUrls({
+            artistName: libraryArtist.artistName,
+            foreignArtistId: artistId,
+            overview: libraryArtist.overview,
+            images: libraryArtist.images
+          }),
+          albums: await withOptimizedImageUrlsForMany(albums),
+          singles: await withOptimizedImageUrlsForMany(singles),
+          trackedCount: albums.length + singles.length,
+          availableCount: [...albums, ...singles].filter((release) => release.hasFiles).length
+        });
+      }
+
+      return jsonError("Artist not found", 404);
+    }
+
     if (!config.lidarrUrl || !config.lidarrApiKey) {
       return jsonError("Lidarr is not configured", 500);
     }
