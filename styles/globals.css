@@ -101,6 +101,11 @@
   --brand-lidarr-bg: rgba(16, 185, 129, 0.1);
   --brand-lidarr-border: rgba(16, 185, 129, 0.2);
 
+  /* Brand: Trackseerr icon (sky accent) */
+  --brand-trackseerr-bg: rgba(56, 189, 248, 0.1);
+  --brand-trackseerr-border: rgba(56, 189, 248, 0.2);
+  --brand-trackseerr-text: rgba(125, 211, 252, 1);
+
   /* Brand: Jellyfin icon (subtle — matches Lidarr visual weight) */
   --brand-jellyfin-bg: rgba(255, 255, 255, 0.06);
   --brand-jellyfin-border: rgba(255, 255, 255, 0.1);
@@ -219,6 +224,11 @@
     /* Light mode brand: Lidarr icon */
     --brand-lidarr-bg: rgba(16, 185, 129, 0.1);
     --brand-lidarr-border: rgba(16, 185, 129, 0.25);
+
+    /* Light mode brand: Trackseerr icon */
+    --brand-trackseerr-bg: rgba(2, 132, 199, 0.1);
+    --brand-trackseerr-border: rgba(2, 132, 199, 0.25);
+    --brand-trackseerr-text: rgba(2, 132, 199, 1);
 
     /* Light mode brand: Jellyfin icon */
     --brand-jellyfin-bg: rgba(0, 0, 0, 0.08);
@@ -625,6 +635,16 @@ select {
 .brand-jellyfin-icon {
   background: var(--brand-jellyfin-bg);
   border-color: var(--brand-jellyfin-border);
+}
+
+/* Brand: Trackseerr icon container */
+.brand-trackseerr-icon {
+  background: var(--brand-trackseerr-bg);
+  border-color: var(--brand-trackseerr-border);
+}
+
+.brand-trackseerr-icon svg {
+  color: var(--brand-trackseerr-text);
 }
 
 /* Pill badge — inline text indicator (e.g. track count, singular notice) */

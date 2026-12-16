@@ -100,9 +100,11 @@ const loadRuntimeConfig = async (): Promise<RuntimeConfig> => {
     lidarrMonitorMode: env.lidarrMonitorMode ?? base.lidarrMonitorMode,
     requestAutoApprove: env.requestAutoApprove ?? base.requestAutoApprove,
     debugMode: base.debugMode,
-    trackseerrUrl: env.trackseerrUrl ?? base.trackseerrUrl,
-        feedToken: env.feedToken ?? base.feedToken,
-        libraryManager: env.libraryManager ?? base.libraryManager
+    // Trackseerr settings are managed from the settings UI, so the persisted
+    // value wins and env vars are initial fallbacks only.
+    trackseerrUrl: base.trackseerrUrl ?? env.trackseerrUrl ?? null,
+        feedToken: base.feedToken ?? env.feedToken ?? null,
+        libraryManager: persisted?.libraryManager ?? env.libraryManager ?? base.libraryManager
       };
 };
 

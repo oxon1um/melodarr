@@ -30,7 +30,7 @@ export const env = {
   trustedProxy: toBool(process.env.TRUSTED_PROXY) ?? false,
   trackseerrUrl: process.env.TRACKSEERR_URL,
     feedToken: process.env.FEED_TOKEN,
-    libraryManager: process.env.MELODARR_LIBRARY_MANAGER
+    libraryManager: process.env.MELODARR_REQUEST_BACKEND ?? process.env.MELODARR_LIBRARY_MANAGER
   };
 
 export const isProduction = env.nodeEnv === "production";

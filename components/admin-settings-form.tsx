@@ -19,6 +19,8 @@ type SettingsPayload = {
   lidarrMonitorMode: string;
     requestAutoApprove: boolean;
     debugMode: boolean;
+    trackseerrUrl: string | null;
+    feedToken: string | null;
     libraryManager: string;
   };
 
@@ -40,6 +42,8 @@ const defaultState: SettingsPayload = {
   lidarrMonitorMode: "all",
   requestAutoApprove: true,
     debugMode: false,
+    trackseerrUrl: "",
+    feedToken: "",
     libraryManager: "lidarr"
   };
 
@@ -55,7 +59,7 @@ export function AdminSettingsForm() {
   const [canManagePassword, setCanManagePassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [testingService, setTestingService] = useState<"jellyfin" | "lidarr" | null>(null);
+  const [testingService, setTestingService] = useState<"jellyfin" | "lidarr" | "trackseerr" | null>(null);
   const toast = useToast();
 
   useEffect(() => {
@@ -93,6 +97,8 @@ export function AdminSettingsForm() {
     lidarrMonitorMode: state.lidarrMonitorMode?.trim() ? state.lidarrMonitorMode.trim() : "all",
     requestAutoApprove: state.requestAutoApprove,
         debugMode: state.debugMode,
+        trackseerrUrl: state.trackseerrUrl?.trim() ? state.trackseerrUrl.trim() : null,
+        feedToken: state.feedToken?.trim() ? state.feedToken.trim() : null,
         libraryManager: state.libraryManager
       });
 
@@ -190,7 +196,7 @@ export function AdminSettingsForm() {
     }
   };
 
-  const testConnection = async (service: "jellyfin" | "lidarr") => {
+  const testConnection = async (service: "jellyfin" | "lidarr" | "trackseerr") => {
     setTestingService(service);
 
     let ok = false;
@@ -199,10 +205,9 @@ export function AdminSettingsForm() {
       ok =
               service === "jellyfin"
                 ? await sendUpdate({ testJellyfin: true })
-                : await sendUpdate({
-                    testLidarr: true,
-                    testLibraryManager: state.libraryManager === "trackseerr"
-                  });
+                : service === "trackseerr"
+                  ? await sendUpdate({ testLibraryManager: true })
+                  : await sendUpdate({ testLidarr: true });
     } finally {
       setTestingService(null);
     }
@@ -211,7 +216,7 @@ export function AdminSettingsForm() {
       toast.success(
         service === "jellyfin"
         ? "Jellyfin connection succeeded."
-        : state.libraryManager === "trackseerr"
+        : service === "trackseerr"
           ? "Trackseerr connection succeeded."
           : "Lidarr connection succeeded.",
         "Connection Test"
@@ -237,7 +242,7 @@ export function AdminSettingsForm() {
       <div className="space-y-1 pb-2">
         <h1 className="font-brand text-3xl font-semibold tracking-tight">Configure Melodarr</h1>
         <p className="text-sm text-muted">
-          Connect Lidarr and Jellyfin, set request defaults, and manage account access.
+          Connect Lidarr, Trackseerr, and Jellyfin, set request defaults, and manage account access.
         </p>
       </div>
 
@@ -339,6 +344,59 @@ export function AdminSettingsForm() {
                       </div>
                     </section>
 
+                    {state.libraryManager === "trackseerr" && (
+                      <section className="space-y-4 rounded-2xl border border-[var(--edge)] bg-panel-2/30 p-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl brand-trackseerr-icon" aria-label="Trackseerr">
+                              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+                              </svg>
+                            </div>
+                            <h2 className="section-heading leading-none">Trackseerr</h2>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={saving || testingService !== null}
+                            onClick={() => void testConnection("trackseerr")}
+                            className="btn-ghost w-fit rounded-lg text-xs"
+                          >
+                            <IconLink className="h-4 w-4" />
+                            {testingService === "trackseerr" ? "Testing..." : "Test Connection"}
+                          </button>
+                        </div>
+
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <label className="block text-sm" htmlFor="trackseerr-url">
+                            <span className="mb-2 block text-muted">Server URL</span>
+                            <input
+                              id="trackseerr-url"
+                              type="url"
+                              value={state.trackseerrUrl ?? ""}
+                              onChange={(event) => setState((prev) => ({ ...prev, trackseerrUrl: event.target.value }))}
+                              className="field"
+                              placeholder="http://trackseerr:5250"
+                            />
+                          </label>
+                          <label className="block text-sm" htmlFor="trackseerr-api-key">
+                            <span className="mb-2 block text-muted">API Key</span>
+                            <input
+                              id="trackseerr-api-key"
+                              value={state.feedToken ?? ""}
+                              onChange={(event) => setState((prev) => ({ ...prev, feedToken: event.target.value }))}
+                              className="field"
+                              placeholder="Paste API key / feed token"
+                            />
+                          </label>
+                        </div>
+
+                        <p className="text-xs text-muted">
+                          Trackseerr manages its own root folders and quality profiles, so no advanced defaults are needed here.
+                        </p>
+                      </section>
+                    )}
+
+                    {state.libraryManager === "lidarr" && (
                     <section className="space-y-4 rounded-2xl border border-[var(--edge)] bg-panel-2/30 p-5">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-3">
@@ -448,6 +506,7 @@ export function AdminSettingsForm() {
               </details>
             </div>
           </section>
+                    )}
         </div>
 
         <div className="space-y-6">

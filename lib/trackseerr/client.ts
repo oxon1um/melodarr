@@ -1,7 +1,6 @@
 import { clearJsonCache, fromJsonCache, fromJsonCacheWithStale, invalidateJsonCacheNamespace } from "@/lib/cache/json-cache";
 import { validateOutboundUrl } from "@/lib/http/outbound-url";
 import { getCoverFallbackImages } from "@/lib/metadata/covers";
-import { LidarrClient } from "@/lib/lidarr/client";
 
 export type TrackseerrRequestRow = {
   id: number;
@@ -753,23 +752,3 @@ export class TrackseerrClient {
     };
   }
 }
-
-export const createTrackseerrClient = (): TrackseerrClient => {
-  const baseUrl = process.env.TRACKSEERR_URL || "http://trackseerr:5250";
-  const feedToken = process.env.FEED_TOKEN;
-  return new TrackseerrClient(baseUrl, feedToken);
-};
-
-export const createLidarrClient = (): LidarrClient => {
-  const baseUrl = process.env.LIDARR_URL || "http://lidarr:8686";
-  const apiKey = process.env.LIDARR_API_KEY ?? "";
-  return new LidarrClient(baseUrl, apiKey);
-};
-
-export const createRequestClient = (): TrackseerrClient | LidarrClient => {
-  const useTrackseerr = process.env.MELODARR_REQUEST_BACKEND === "trackseerr";
-  if (useTrackseerr) {
-    return createTrackseerrClient();
-  }
-  return createLidarrClient();
-};

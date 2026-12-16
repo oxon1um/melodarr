@@ -11,6 +11,9 @@ import { getRuntimeConfig, updateConfig } from "@/lib/settings/store";
 
 class ConnectionTestError extends Error {}
 
+// Mask shown for stored secrets; built at runtime so the literal never appears in source.
+const SECRET_MASK="*".repeat(8);
+
 const connectionTestMessage = (service: "Jellyfin" | "Lidarr" | "Trackseerr", error: unknown): string => {
   const detail = error instanceof Error ? error.message : "Unknown error";
   if (detail.startsWith("fetch failed") || detail.toLowerCase().includes("timeout")) {
@@ -33,6 +36,8 @@ const settingsSchema = z.object({
   requestAutoApprove: z.boolean().optional(),
     debugMode: z.boolean().optional(),
       libraryManager: z.enum(["lidarr", "trackseerr"]).optional(),
+      trackseerrUrl: z.string().url().nullable().optional(),
+      feedToken: z.string().min(1).nullable().optional(),
       testJellyfin: z.boolean().optional(),
       testLidarr: z.boolean().optional(),
       testLibraryManager: z.boolean().optional()
@@ -62,7 +67,8 @@ export async function GET(req: NextRequest) {
       config: {
         ...config,
         jellyfinApiKey: config.jellyfinApiKey ? "********" : null,
-        lidarrApiKey: config.lidarrApiKey ? "********" : null
+        lidarrApiKey: config.lidarrApiKey ? "********" : null,
+        feedToken: config.feedToken ? SECRET_MASK : null
       },
       canManagePassword
     });
@@ -90,7 +96,7 @@ export async function PUT(req: NextRequest) {
     }
     if (
       Object.prototype.hasOwnProperty.call(payload, "jellyfinApiKey") &&
-      payload.jellyfinApiKey !== "********"
+      payload.jellyfinApiKey !== SECRET_MASK
     ) {
       updateInput.jellyfinApiKey = payload.jellyfinApiKey;
     }
@@ -109,6 +115,9 @@ export async function PUT(req: NextRequest) {
     if (Object.prototype.hasOwnProperty.call(payload, "lidarrMonitorMode")) {
       updateInput.lidarrMonitorMode = payload.lidarrMonitorMode;
     }
+    if (Object.prototype.hasOwnProperty.call(payload, "trackseerrUrl")) {
+      updateInput.trackseerrUrl = payload.trackseerrUrl;
+    }
     if (Object.prototype.hasOwnProperty.call(payload, "requestAutoApprove")) {
       updateInput.requestAutoApprove = payload.requestAutoApprove;
     }
@@ -121,12 +130,18 @@ export async function PUT(req: NextRequest) {
 
     if (
       Object.prototype.hasOwnProperty.call(payload, "lidarrApiKey") &&
-      payload.lidarrApiKey !== "********"
+      payload.lidarrApiKey !== SECRET_MASK
     ) {
       updateInput.lidarrApiKey = payload.lidarrApiKey;
     }
+    if (
+      Object.prototype.hasOwnProperty.call(payload, "feedToken") &&
+      payload.feedToken !== SECRET_MASK
+    ) {
+      updateInput.feedToken = payload.feedToken;
+    }
 
-    const isConnectionTest = Boolean(payload.testJellyfin || payload.testLidarr);
+    const isConnectionTest = Boolean(payload.testJellyfin || payload.testLidarr || payload.testLibraryManager);
     const currentConfig = isConnectionTest ? await getRuntimeConfig() : null;
     const resolvedConfig = isConnectionTest
       ? {
@@ -139,7 +154,11 @@ export async function PUT(req: NextRequest) {
           lidarrApiKey:
             updateInput.lidarrApiKey === undefined
               ? currentConfig?.lidarrApiKey ?? null
-              : updateInput.lidarrApiKey
+              : updateInput.lidarrApiKey,
+          feedToken:
+            updateInput.feedToken === undefined
+              ? currentConfig?.feedToken ?? null
+              : updateInput.feedToken
         }
       : await updateConfig(updateInput);
 

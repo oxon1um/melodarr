@@ -39,7 +39,9 @@ export async function GET(req: NextRequest) {
     }
 
     const config = await getRuntimeConfig();
-    const useTrackseerr = config.trackseerrUrl && config.feedToken;
+    // Follow the Library Manager switch: Trackseerr search only when it is the
+    // selected backend, so one toggle controls reads and requests alike.
+    const useTrackseerr = config.libraryManager === "trackseerr" && Boolean(config.trackseerrUrl) && Boolean(config.feedToken);
     const trackseerr = useTrackseerr
       ? new TrackseerrClient(config.trackseerrUrl!, config.feedToken!)
       : null;
