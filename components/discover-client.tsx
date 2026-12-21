@@ -1,7 +1,7 @@
 "use client";
 
 import type { Route } from "next";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/card";
@@ -59,6 +59,7 @@ type DiscoverHistoryState = {
 };
 
 const DISCOVER_SNAPSHOT_STORAGE_KEY = "melodarr:discover-snapshot";
+const DISCOVER_HISTORY_CHANGE = "melodarr:discover-history-change";
 
 type ArtistRouteInput = {
   artistName: string;
@@ -198,6 +199,65 @@ const storeDiscoverSnapshot = (href: string, snapshot?: DiscoverHistoryState["di
   }
 
   writeStoredDiscoverSnapshots(snapshots);
+};
+
+type DiscoverLocation = {
+  query: string;
+  filter: FilterType;
+  sort: ReleaseSort;
+  snapshot?: DiscoverHistoryState["discoverSnapshot"];
+};
+
+const readDiscoverLocation = (params: Pick<URLSearchParams, "get">): DiscoverLocation => {
+  const filter = params.get("filter");
+  const sort = params.get("sort");
+
+  return {
+    query: params.get("q")?.trim() ?? "",
+    filter: filter === "artists" || filter === "albums" || filter === "singles" ? filter : "all",
+    sort: RELEASE_SORT_OPTIONS.some((option) => option.value === sort)
+      ? sort as ReleaseSort
+      : DEFAULT_RELEASE_SORT
+  };
+};
+
+const buildDiscoverHref = (pathname: string, query: string, filter: FilterType, sort: ReleaseSort): string => {
+  const params = new URLSearchParams();
+  if (query.trim().length >= 2) {
+    params.set("q", query.trim());
+  }
+  if (filter !== "all") {
+    params.set("filter", filter);
+  }
+  if (sort !== DEFAULT_RELEASE_SORT) {
+    params.set("sort", sort);
+  }
+  const search = params.toString();
+  return search ? `${pathname}?${search}` : pathname;
+};
+
+const getDiscoverHistorySnapshot = (): string => {
+  const location = readDiscoverLocation(new URLSearchParams(window.location.search));
+  const href = buildDiscoverHref(window.location.pathname, location.query, location.filter, location.sort);
+  const historyState = window.history.state as DiscoverHistoryState | null;
+  const storedSnapshot = readStoredDiscoverSnapshots()[href];
+  const snapshot = [historyState?.discoverSnapshot, storedSnapshot].find((candidate) =>
+    candidate?.query === location.query
+      && candidate.filter === location.filter
+      && candidate.sort === location.sort
+  );
+
+  // A serialized snapshot is stable across reads, even when recovered from session storage.
+  return JSON.stringify({ ...location, snapshot });
+};
+
+const subscribeToDiscoverHistory = (onChange: () => void): (() => void) => {
+  window.addEventListener("popstate", onChange);
+  window.addEventListener(DISCOVER_HISTORY_CHANGE, onChange);
+  return () => {
+    window.removeEventListener("popstate", onChange);
+    window.removeEventListener(DISCOVER_HISTORY_CHANGE, onChange);
+  };
 };
 
 const getReleaseRequestInput = (release: ReleaseRequestTarget) => ({
@@ -577,21 +637,29 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const toast = useToast();
-  const [query, setQuery] = useState(searchParams.get("q") ?? "");
-  const [submittedQuery, setSubmittedQuery] = useState("");
-  const [results, setResults] = useState<DiscoveryResults>(emptyResults);
-  const [filter, setFilter] = useState<FilterType>(() => {
-    const value = searchParams.get("filter");
-    return value === "artists" || value === "albums" || value === "singles"
-      ? value
-      : "all";
-  });
-  const [sort, setSort] = useState<ReleaseSort>(() => {
-    const value = searchParams.get("sort");
-    return RELEASE_SORT_OPTIONS.some((option) => option.value === value)
-      ? (value as ReleaseSort)
-      : DEFAULT_RELEASE_SORT;
-  });
+  const getServerSnapshot = useCallback(() => JSON.stringify(readDiscoverLocation(searchParams)), [searchParams]);
+  const historySnapshot = useSyncExternalStore(
+    subscribeToDiscoverHistory,
+    getDiscoverHistorySnapshot,
+    getServerSnapshot
+  );
+  const { query: historyQuery, filter, sort, snapshot } = useMemo(
+    () => JSON.parse(historySnapshot) as DiscoverLocation,
+    [historySnapshot]
+  );
+  const submittedQuery = snapshot?.query ?? "";
+  const results = snapshot?.results ?? emptyResults;
+  const historyHref = buildDiscoverHref(pathname, historyQuery, filter, sort);
+  const [draft, setDraft] = useState({ href: historyHref, query: historyQuery });
+
+  if (draft.href !== historyHref) {
+    setDraft({ href: historyHref, query: historyQuery });
+  }
+
+  const query = draft.href === historyHref ? draft.query : historyQuery;
+  const setQuery = useCallback((value: string) => {
+    setDraft({ href: historyHref, query: value });
+  }, [historyHref]);
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState<string | null>(null);
@@ -599,41 +667,14 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
   const requestSequence = useRef(0);
   const searchAbortRef = useRef<AbortController | null>(null);
   const sortMenuRef = useRef<HTMLDivElement | null>(null);
-  const [isHistoryReady, setIsHistoryReady] = useState(false);
-
-  const discoverStateHref = useMemo(() => {
-    const params = new URLSearchParams();
-    if (submittedQuery.trim().length >= 2) {
-      params.set("q", submittedQuery.trim());
-    }
-    if (filter !== "all") {
-      params.set("filter", filter);
-    }
-    if (sort !== DEFAULT_RELEASE_SORT) {
-      params.set("sort", sort);
-    }
-    const search = params.toString();
-    return search ? `${pathname}?${search}` : pathname;
-  }, [filter, pathname, sort, submittedQuery]);
 
   const buildDiscoverStateHref = useCallback((
     nextQuery: string,
     nextFilter: FilterType,
     nextSort: ReleaseSort
-  ) => {
-    const params = new URLSearchParams();
-    if (nextQuery.trim().length >= 2) {
-      params.set("q", nextQuery.trim());
-    }
-    if (nextFilter !== "all") {
-      params.set("filter", nextFilter);
-    }
-    if (nextSort !== DEFAULT_RELEASE_SORT) {
-      params.set("sort", nextSort);
-    }
-    const search = params.toString();
-    return search ? `${pathname}?${search}` : pathname;
-  }, [pathname]);
+  ) => buildDiscoverHref(pathname, nextQuery, nextFilter, nextSort), [pathname]);
+
+  const discoverStateHref = buildDiscoverStateHref(submittedQuery, filter, sort);
 
   const writeDiscoverHistory = useCallback((
     mode: "push" | "replace",
@@ -644,6 +685,7 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
 
     const historyMethod = mode === "push" ? window.history.pushState : window.history.replaceState;
     historyMethod.call(window.history, { discoverSnapshot: snapshot } satisfies DiscoverHistoryState, "", href);
+    window.dispatchEvent(new Event(DISCOVER_HISTORY_CHANGE));
   }, []);
 
   const fetchDiscovery = useCallback(async (
@@ -659,10 +701,9 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
     const nextSort = stateOverride?.sort ?? sort;
 
     if (!trimmedTerm || trimmedTerm.length < 2) {
+      requestSequence.current++;
       searchAbortRef.current?.abort();
       searchAbortRef.current = null;
-      setResults(emptyResults);
-      setSubmittedQuery("");
       setLoading(false);
       const emptyHref = buildDiscoverStateHref("", nextFilter, nextSort);
       writeDiscoverHistory("replace", emptyHref);
@@ -706,8 +747,6 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
         results: nextResults
       } satisfies DiscoverHistoryState["discoverSnapshot"];
 
-      setResults(nextResults);
-      setSubmittedQuery(trimmedTerm);
       writeDiscoverHistory("push", nextHref, nextSnapshot);
     } catch (error) {
       if (currentSeq !== requestSequence.current) {
@@ -731,70 +770,21 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
   }, [buildDiscoverStateHref, filter, sort, toast, writeDiscoverHistory]);
 
   useEffect(() => {
-    const currentQuery = searchParams.get("q")?.trim() ?? "";
-    const nextFilter = (() => {
-      const value = searchParams.get("filter");
-      return value === "artists" || value === "albums" || value === "singles"
-        ? value
-        : "all";
-    })();
-    const nextSort = (() => {
-      const value = searchParams.get("sort");
-      return RELEASE_SORT_OPTIONS.some((option) => option.value === value)
-        ? (value as ReleaseSort)
-        : DEFAULT_RELEASE_SORT;
-    })();
-    const currentHref = buildDiscoverStateHref(currentQuery, nextFilter, nextSort);
-    const historyState = window.history.state as DiscoverHistoryState | null;
-    const storedSnapshot = readStoredDiscoverSnapshots()[currentHref];
-    const snapshot = historyState?.discoverSnapshot ?? storedSnapshot;
+    const cancelSearch = () => {
+      requestSequence.current++;
+      searchAbortRef.current?.abort();
+      searchAbortRef.current = null;
+    };
+    const handlePopState = () => {
+      cancelSearch();
+      setLoading(false);
+    };
 
-    if (nextFilter !== filter) {
-      setFilter(nextFilter);
-    }
-
-    if (nextSort !== sort) {
-      setSort(nextSort);
-    }
-
-    setQuery(currentQuery);
-
-    if (
-      snapshot
-      && snapshot.query === currentQuery
-      && snapshot.filter === nextFilter
-      && snapshot.sort === nextSort
-    ) {
-      setSubmittedQuery(snapshot.query);
-      setResults(snapshot.results);
-      setIsHistoryReady(true);
-      return;
-    }
-
-    setSubmittedQuery("");
-    setResults(emptyResults);
-    setIsHistoryReady(true);
-  }, [buildDiscoverStateHref, filter, searchParams, sort]);
-
-  useEffect(() => {
-    if (!isHistoryReady) {
-      return;
-    }
-
-    const snapshot = submittedQuery.trim().length >= 2
-      ? {
-          query: submittedQuery.trim(),
-          filter,
-          sort,
-          results
-        }
-      : undefined;
-
-    writeDiscoverHistory("replace", discoverStateHref, snapshot);
-  }, [discoverStateHref, filter, isHistoryReady, results, sort, submittedQuery, writeDiscoverHistory]);
-
-  useEffect(() => () => {
-    searchAbortRef.current?.abort();
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      cancelSearch();
+    };
   }, []);
 
   useEffect(() => {
@@ -817,13 +807,14 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
 
   const clearSearch = useCallback(() => {
     const emptyHref = buildDiscoverStateHref("", filter, sort);
+    requestSequence.current++;
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
     setQuery("");
-    setSubmittedQuery("");
-    setResults(emptyResults);
     setLoading(false);
     storeDiscoverSnapshot(discoverStateHref, undefined);
     writeDiscoverHistory("push", emptyHref);
-  }, [buildDiscoverStateHref, discoverStateHref, filter, sort, writeDiscoverHistory]);
+  }, [buildDiscoverStateHref, discoverStateHref, filter, setQuery, sort, writeDiscoverHistory]);
 
   const applyFilter = useCallback((nextFilter: FilterType) => {
     if (nextFilter === filter) {
@@ -844,7 +835,6 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
       buildDiscoverStateHref(submittedQuery, nextFilter, sort),
       snapshot
     );
-    setFilter(nextFilter);
   }, [buildDiscoverStateHref, filter, results, sort, submittedQuery, writeDiscoverHistory]);
 
   const applySort = useCallback((nextSort: ReleaseSort) => {
@@ -866,7 +856,6 @@ export function DiscoverClient({ homeData }: DiscoverClientProps) {
       buildDiscoverStateHref(submittedQuery, filter, nextSort),
       snapshot
     );
-    setSort(nextSort);
   }, [buildDiscoverStateHref, filter, results, sort, submittedQuery, writeDiscoverHistory]);
 
   const requestAlbum = async (
