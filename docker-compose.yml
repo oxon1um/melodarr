@@ -1,6 +1,7 @@
 services:
   app:
     image: ghcr.io/oxon1um/melodarr:v0.1.0-alpha3
+    init: true
     restart: unless-stopped
     ports:
       - "30000:3000"

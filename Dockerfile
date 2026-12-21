@@ -17,7 +17,8 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN apk upgrade --no-cache openssl musl zlib
+RUN apk upgrade --no-cache openssl musl zlib \
+    && apk add --no-cache tini
 
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
@@ -37,4 +38,5 @@ COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 EXPOSE 3000
 
+ENTRYPOINT ["/sbin/tini", "-g", "--"]
 CMD ["/entrypoint.sh"]
