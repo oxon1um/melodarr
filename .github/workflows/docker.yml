@@ -68,6 +68,33 @@ jobs:
       - name: Run verification gate
         run: npm run verify
 
+      - name: Verify container startup and orphan reaping
+        if: github.event_name == 'pull_request'
+        env:
+          DATABASE_URL: postgresql://melodarr:melodarr@localhost:5432/melodarr?schema=docker_smoke
+        run: |
+          docker build -t melodarr:init-smoke .
+          container=melodarr-init-smoke
+          trap 'docker logs "$container"; docker rm -f "$container"' EXIT
+          docker run -d --name "$container" --network host \
+            -e DATABASE_URL -e REDIS_URL -e SESSION_SECRET melodarr:init-smoke
+          curl --fail --retry 30 --retry-delay 2 --retry-connrefused \
+            http://127.0.0.1:3000/api/health/live
+          docker exec "$container" sh -c 'test "$(cat /proc/1/comm)" = tini'
+
+          # Orphan a child process and verify PID 1 reaps it when it exits.
+          orphan=$(docker exec "$container" node -e '
+            const { spawn } = require("node:child_process");
+            const child = spawn("sleep", ["5"], { detached: true, stdio: "ignore" });
+            child.unref();
+            console.log(child.pid);
+          ')
+          docker exec "$container" sh -c 'grep -Eq "^PPid:[[:space:]]*1$" "/proc/$1/status"' sh "$orphan"
+          sleep 6
+          docker exec "$container" sh -c 'test ! -e "/proc/$1"' sh "$orphan"
+          docker stop --time 10 "$container"
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$container")" -ne 137
+
       - name: Upload Playwright diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5
